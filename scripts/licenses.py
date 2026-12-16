@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TAGS = "desktop production"
@@ -20,8 +21,13 @@ def notices(source, target):
     if not any(p.name.lower().startswith(("license", "licence", "copying")) for p in files):
         raise SystemExit(f"No license found in {source}")
     target.mkdir(parents=True, exist_ok=True)
-    for path in files:
-        shutil.copy2(path, target / path.name)
+    # Go module files can be read-only. Stage writable copies and replace
+    # previously packaged notices without opening them for writing.
+    with tempfile.TemporaryDirectory(dir=target) as stage:
+        for path in files:
+            copy = Path(stage) / path.name
+            shutil.copyfile(path, copy)
+            copy.replace(target / path.name)
 
 
 def collect(destination, jpeg_docs):
