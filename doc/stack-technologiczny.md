@@ -14,7 +14,7 @@ PrintCrop jest lokalną aplikacją desktopową do ręcznego kadrowania JPEG. Go 
 | Grafika UI | SVG, CSS, Pointer Events, IntersectionObserver | Ramka i maska kadru, gesty, wykrywanie widocznych podglądów |
 | JPEG | libjpeg-turbo 3.2.1, jpegtran | Bezstratne kadrowanie i transformacje współczynników DCT |
 | Testy | go test, go vet, race detector, node:test, czytnik C z libjpeg | Testy jednostkowe, integracyjne i porównanie współczynników JPEG |
-| Pakowanie | Make, POSIX sh, narzędzia macOS | Budowa .app ARM64, kopiowanie bibliotek i licencji, kontrola architektury |
+| Pakowanie | Make, Python, CMake, GitHub Actions | Pakiety Windows x64, Linux x64 i macOS ARM64, kontrola architektury, źródło wersji i przygotowanie wydań |
 
 Wersje Go i modułów zapisano w `go.mod` oraz `go.sum`, zależności UI w `frontend/package.json` i `frontend/package-lock.json`. README opisuje sprawdzone środowisko macOS ARM64. Wails używa natywnych frameworków macOS. Silnik JPEG jest wywoływany jako proces bez CGO. Kod C w `testdata/check-dct.c` służy do niezależnej kontroli testowej.
 
@@ -51,6 +51,6 @@ Limit wejścia i wyjścia to 64 MiB, a limit obrazu to 64 mln pikseli. Transform
 1. Zainstaluj zależności frontendowe poleceniem `npm ci --prefix frontend`. Do budowania pakietu i testów integracyjnych potrzebny jest lokalny libjpeg-turbo 3.2.1 z nagłówkami, `pkg-config`, `cjpeg` i `jpegtran`. Pierwsze pobranie modułów Go i pakietów npm wymaga sieci.
 2. `make check` sprawdza formatowanie Go, uruchamia testy, vet i build. `make integration` uruchamia testy z tagiem `integration`. Czytnik C porównuje kwantyzację i współczynniki DCT. `go test -race -tags integration ./...` włącza detektor wyścigów.
 3. `make frontend` wykonuje typecheck, testy Node i build Vite. `make build` buduje CLI. `make app` buduje frontend, sprawdza wariant desktopowy i uruchamia `scripts/package.sh`.
-4. Skrypt tworzy `bin/PrintCrop.app`, dołącza jpegtran, libjpeg i licencje oraz sprawdza architekturę ARM64 przez `lipo` i zależności przez `otool`. Pakiet lokalny nie ma podpisu dystrybucyjnego ani notaryzacji.
+4. Lokalny skrypt macOS tworzy `bin/PrintCrop.app`, dołącza jpegtran, libjpeg i licencje. GitHub Actions buduje przenośne pakiety na trzech systemach i uruchamia je po rozpakowaniu. [Instrukcja wydawania](wydawanie.md)
 
 Stan weryfikacji i otwarte przypadki zgodności JPEG są w [PLAN.md](../PLAN.md). Zakres platformy i ograniczenia dystrybucji opisuje [README](../README.md).

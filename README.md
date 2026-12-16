@@ -1,14 +1,16 @@
-# PrintCrop 0.1.6
+# PrintCrop
 
-Aplikacja macOS ARM64 do ręcznego kadrowania serii JPEG do odbitek. Działa lokalnie. Oryginały otwiera tylko do odczytu.
+Aplikacja desktopowa do ręcznego kadrowania serii JPEG do odbitek. Działa lokalnie i otwiera oryginały tylko do odczytu. Wersję pakietów określa [VERSION](VERSION). Przygotowane warianty to Windows x64, Linux x64 i macOS ARM64. Stan ich weryfikacji jest w [PLAN.md](PLAN.md).
 
-[Stack technologiczny i przepływy pracy](doc/stack-technologiczny.md)
+Pierwotnym autorem PrintCrop jest **Tomasz Drzymała**. Informacja o autorstwie i wyjątek LGPL dla pakietu Linux znajdują się w [NOTICE](NOTICE).
+
+[Budowanie i wydawanie](doc/wydawanie.md) · [Licencje i autorstwo](doc/licencje.md) · [Stack technologiczny](doc/stack-technologiczny.md)
 
 ## Uruchomienie
 
-Otwórz folder `bin` w Finderze i kliknij dwukrotnie **PrintCrop.app**. Gotowy pakiet zawiera interfejs, silnik JPEG, bibliotekę i licencje. Możesz przenieść cały pakiet. Terminal i instalacja Homebrew nie są potrzebne do pracy z gotową aplikacją.
+Rozpakuj archiwum dla swojego systemu i uruchom **PrintCrop.exe** na Windows, **PrintCrop** na Linuksie lub **PrintCrop.app** na macOS. Przenoś cały pakiet wraz z dołączonym silnikiem JPEG i licencjami. Wymagania systemowego WebView podaje [instrukcja wydawania](doc/wydawanie.md#pakiety).
 
-1. Kliknij **Otwórz folder** albo wybierz wiele zdjęć przez **⌘O**. Import obejmuje pliki JPG i JPEG bez podfolderów. Nowy import zastępuje bieżącą serię po potwierdzeniu.
+1. Kliknij **Otwórz folder** albo wybierz wiele zdjęć przez **Ctrl+O** lub **⌘O** na macOS. Import obejmuje pliki JPG i JPEG bez podfolderów. Nowy import zastępuje bieżącą serię po potwierdzeniu.
 2. Domyślna odbitka ma format 10 × 15 cm. Wybierz zdjęcie w siatce. Dwuklik przełącza między siatką a widokiem pojedynczym. Zmieniaj format i orientację ramki w panelu po prawej.
 3. Zmniejsz kadr suwakiem lub przeciągając prawy dolny narożnik. Przeciągnij kadr, żeby go przesunąć. Przy maksymalnym rozmiarze zakres ruchu może być zerowy. **Podgląd** pokazuje obraz z próbnego eksportu w pamięci.
 4. Zatwierdzaj kadry pojedynczo lub potwierdź zbiorczą akceptację pozostałych. Zmiana kadru cofa akceptację. Pominięte zdjęcia, błędy i odstępstwa proporcji nie wchodzą do zbiorczego zatwierdzania.
@@ -17,7 +19,7 @@ Otwórz folder `bin` w Finderze i kliknij dwukrotnie **PrintCrop.app**. Gotowy p
 
 | Skrót | Działanie |
 | --- | --- |
-| ⌘O | Wybierz pliki |
+| Ctrl+O / ⌘O | Wybierz pliki |
 | Spacja | Zatwierdź i dalej |
 | A / D | Poprzednie / pomiń |
 | R / F | Obróć ramkę / resetuj kadr |
@@ -46,7 +48,7 @@ go test -race -tags integration ./...
 make app
 ```
 
-`make app` sprawdza typy, testuje i buduje frontend, uruchamia vet wariantu desktopowego i tworzy `bin/PrintCrop.app`. W repozytorium jest gotowa ikona. Opcjonalne `make icon` odtwarza ją przy użyciu iconutil. Pakiet lokalny nie był podpisywany certyfikatem dystrybucyjnym ani notaryzowany. Nie sprawdzono działania na drugim Macu.
+`make app` na macOS sprawdza typy, testuje i buduje frontend, uruchamia vet wariantu desktopowego i tworzy `bin/PrintCrop.app`. W repozytorium jest gotowa ikona. Opcjonalne `make icon` odtwarza ją przy użyciu iconutil. Wersja pakietu nie wymaga ręcznej edycji Info.plist. Budowanie pozostałych pakietów i próbę uruchomienia opisuje [instrukcja wydawania](doc/wydawanie.md).
 
 Opcjonalne `make build` tworzy narzędzie terminalowe `bin/tools/printcrop`. Wymaga ono jpegtran w PATH i nazwy pliku, np. `bin/tools/printcrop -- "Zdjęcia/Łódź 01.jpg"`. Podanie `-out Odbitki` przed `--` włącza zapis do istniejącego katalogu.
 

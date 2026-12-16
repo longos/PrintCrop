@@ -2,6 +2,8 @@
 
 ## W przygotowaniu
 
+- Dodano budowanie i kontrolę przenośnych pakietów na Windows, Linuksie i macOS oraz wersjonowane wydania GitHub z sumami SHA-256.
+- Windows i Linux używają Ctrl+O do otwierania plików. Pakiety zawierają informacje o autorstwie i licencjach zależności.
 - Dodano obliczanie dokładnego kadru odbitki w Go, inspekcję JPEG i obsługę orientacji EXIF 1–8.
 - Dodano lokalne CLI do sprawdzania geometrii i bezstratnego eksportu jednego pliku bez nadpisywania.
 - Dodano testy integracyjne DCT, kwantyzacji, segmentów metadanych i nienaruszalności źródła.

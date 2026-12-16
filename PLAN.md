@@ -5,6 +5,7 @@
 PrintCrop jest aplikacją desktopową do ręcznego kadrowania serii JPEG do odbitek, przede wszystkim 10 × 15 cm. **Windows, Linux i macOS są obowiązkowe w P0.**
 
 - Ostatni zweryfikowany pakiet to 0.1.6 na macOS ARM64. Weryfikacja pakietów i działania na Windows oraz Linux pozostaje otwarta.
+- W ramach przygotowania dystrybucji dodano macierz GitHub Actions dla Windows x64, Ubuntu 24.04 x64 i macOS ARM64. Lokalnie zweryfikowano rozpakowany ZIP macOS z silnikiem statycznym i start Svelte w systemowym WebView. Kompilacja krzyżowa Windows dała binarium PE x64. Natywne budowanie i uruchomienie pakietów Windows i Linux oraz zdalny przebieg GitHub Actions pozostają otwarte.
 - Eksport z metadanymi przeszedł dla 182/201 zdjęć z domyślnym kadrem i dla 187/201 po dobraniu pięciu wyrównanych kadrów Ultra HDR. Pozostałe 14 odmów obejmuje trzy MPF z zależnym podglądem, dwie mapy Apple z regionami XMP, pięć Motion Photo, jeden rekord SEF i trzy nierozpoznane ogony.
 - Tryb „Usuń dane prywatne” zachowuje osadzony ICC i pozwala świadomie wyeksportować samo zdjęcie. W 0.1.3 zweryfikowano go na 201/201 zdjęciach, w tym 136 profilach ICC i jednym uzgodnionym dopasowaniu kadru.
 
@@ -16,6 +17,8 @@ Szczegóły wykonanych prac, decyzje i wyniki testów są w [historii P0](doc/hi
 
 - [ ] **Eksport z metadanymi do 201/201.** Zacząć od zależnych podglądów MPF i regionów XMP w mapach Apple. Następnie zbadać pozostałe dane po EOI, w tym Motion Photo, SEF i nierozpoznane ogony. Dla każdego wariantu sprawdzić wymiary, przesunięcia, spójność obrazów dodatkowych, metadane, kwantyzację, DCT i hash źródła. Gdy zachowanie wszystkich warstw jest niemożliwe, wymagać świadomego wyboru eksportu samego zdjęcia albo zgłosić jawny błąd. Taki wynik raportować osobno od pełnego eksportu z metadanymi.
 - [ ] **Dystrybucja na Windows, Linux i macOS.** Określić wspierane wersje systemów, architektury i formaty pakietów. Przygotować powtarzalne buildy z silnikiem JPEG i wymaganymi bibliotekami oraz licencjami. Sprawdzić na każdym systemie uruchomienie pakietu, działanie WebView, skróty, ścieżki i bezpieczną publikację plików. Użytkownik korzysta z dołączonego silnika JPEG bez ręcznej instalacji.
+
+Zakres dystrybucji P0 to przenośne pakiety Windows 11 x64, Ubuntu 24.04 x64 i macOS ARM64. Numer pochodzi z `VERSION`. GitHub Release uruchamia się po podbiciu wersji na `master` i przejściu wszystkich trzech zadań. CI korzysta z syntetycznych zdjęć. Własny kod ma licencję PolyForm Noncommercial 1.0.0 i informację o autorstwie Tomasza Drzymały. Autor zatwierdził wąski wyjątek LGPL dla pakietu Linux w [NOTICE](NOTICE). Zasady budowania i publikacji są w [instrukcji wydawania](doc/wydawanie.md), a warunki zależności w [rejestrze licencji](doc/licencje.md).
 
 ### P1 — ergonomia
 
