@@ -26,6 +26,8 @@ test('distinguishes import errors from export limitations',()=>{
  assert.match(message('invalid MPF image index'),/przesunięcia/)
  assert.match(message('crop cannot be mapped losslessly to the HDR gain map'),/siatki mapy HDR/)
  assert.equal(message('other'),'other')
+ assert.match(message('Sprawdź podgląd po wyłączeniu opcji.\ncrop cannot be mapped losslessly to the HDR gain map'),/wyłączeniu opcji.*siatki mapy HDR/)
+ assert.doesNotMatch(message('crop cannot be mapped losslessly to the HDR gain map'),/Usuń dane prywatne/)
 })
 
 test('private mode flags only crops requiring adjustment',()=>{

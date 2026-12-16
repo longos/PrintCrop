@@ -203,7 +203,7 @@
  <div class="privacy" class:enabled={strip}>
  <label><input type="checkbox" role="switch" disabled={locked} bind:checked={strip} on:change={e=>e.currentTarget.blur()}/>Usuń dane prywatne</label>
  {#if strip}
- <span>Zachowujemy osadzony profil ICC i nazwę pliku. Usuwamy EXIF, GPS, XMP, IPTC, dodatkowe warstwy HDR i wideo.</span>
+ <span>Usuwamy EXIF, GPS, IPTC i dane prywatne z XMP. Zachowujemy nazwę pliku, osadzony profil ICC oraz obsługiwaną mapę HDR i jej parametry. Jeśli warstw nie da się zachować, sprawdź podgląd po wyłączeniu tej opcji.</span>
  {#if adjust.length}<button disabled={locked} on:click={()=>{mode='detail';go(photos.indexOf(adjust[0]))}}>Do dopasowania ({adjust.length})</button>{/if}
  {:else}<span>Eksport zachowuje metadane, w tym lokalizację GPS, jeśli jest zapisana.</span>{/if}
  </div>
@@ -224,7 +224,7 @@
  <h2>Eksport · {progress.Done} / {progress.Total}</h2><progress max={progress.Total} value={progress.Done}></progress><button on:click={()=>call('Cancel')}>Anuluj eksport</button>
  {:else if progress}
  <h2>{progress.Cancelled?'Eksport anulowany':'Eksport zakończony'}</h2>
- <p>{progress.Stripped?'Tryb prywatny. Zachowano osadzone profile ICC.':'Eksport z metadanymi.'} Zapisano {progress.Done-failed.length} z {progress.Total} zdjęć. Błędy: {failed.length}.</p>
+ <p>{progress.Stripped?'Tryb prywatny.':'Eksport z metadanymi.'} Zapisano {progress.Done-failed.length} z {progress.Total} zdjęć. Błędy: {failed.length}.</p>
  {#each failed as r}<p class="warning">{r.Name} — {message(r.Error)}</p>{/each}
  <button class="primary wide" on:click={()=>report=false}>Zamknij</button>
  {/if}

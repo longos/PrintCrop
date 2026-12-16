@@ -57,3 +57,8 @@
 
 - W trybie prywatnym zachowujemy techniczne oznaczenie kolorów z kodera, w tym neutralny JFIF, by poprawić zgodność JPEG z importerami.
 - Skrypt publikacji pobiera identyfikator wersji roboczej z odpowiedzi GitHuba i weryfikuje sumy przesłanych plików przed publikacją.
+
+## 0.1.9 — Ultra HDR w eksporcie prywatnym
+
+- Eksport prywatny zachowuje ICC oraz bezstratnie kadruje obsługiwane mapy Ultra HDR. Zapisuje techniczne XMP i parametry ISO 21496-1 oraz aktualizuje indeks MPF. Przy nieobsługiwanej warstwie aplikacja podpowiada sprawdzenie podglądu eksportu z metadanymi.
+- Eksport prywatny zgłasza błąd, gdy wykryje dodatkową warstwę, której nie potrafi bezpiecznie zachować.

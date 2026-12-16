@@ -55,3 +55,26 @@ func privateMarkers(markers [][]byte) ([][]byte, error) {
 	}
 	return keep, nil
 }
+
+var errPrivateLayers = errors.New("Nie udało się bezstratnie zachować wszystkich warstw w trybie prywatnym. Sprawdź podgląd po wyłączeniu opcji „Usuń dane prywatne”. Zapis w tym trybie zachowa również dane prywatne.")
+
+func appleGainMarker(m []byte) bool {
+	payload := m[4:]
+	return m[1] == 0xea && bytes.HasPrefix(payload, []byte("AROT")) ||
+		m[1] == 0xe1 && bytes.Contains(payload, []byte("urn:com:apple:photo:2020:aux:hdrgainmap"))
+}
+
+func validatePrivateLayers(h header, trailer []byte) error {
+	if len(bytes.Trim(trailer, "\x00")) != 0 {
+		return errPrivateLayers
+	}
+	for _, m := range h.markers {
+		payload := m[4:]
+		if appleGainMarker(m) || (m[1] == 0xe2 && bytes.HasPrefix(payload, []byte(isoGainMap))) ||
+			(m[1] == 0xe1 && (bytes.HasPrefix(payload, []byte(standardXMPSignature)) || bytes.HasPrefix(payload, []byte(extendedXMPSignature))) &&
+				(bytes.Contains(payload, []byte(gainNamespace)) || bytes.Contains(payload, []byte("GainMap")) || declaresMotionPhoto(bytes.TrimPrefix(payload, []byte(standardXMPSignature))))) {
+			return errPrivateLayers
+		}
+	}
+	return nil
+}

@@ -95,12 +95,8 @@ func TestCropTrailer(t *testing.T) {
 	}
 	for _, src := range [][]byte{source, motion} {
 		private, err := CropWithOptions(t.Context(), engine, src, rect, Options{StripMetadata: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := parse(private, image.Point{})
-		if err != nil || got.end != len(private) || got.Size != rect.Size() || len(got.markers) != 1 || string(got.markers[0]) != neutralJFIF {
-			t.Fatal("unexpected private output", got.Info, err)
+		if !errors.Is(err, errPrivateLayers) || private != nil {
+			t.Fatal("private export must not drop the trailer", err)
 		}
 	}
 }

@@ -184,7 +184,7 @@ func TestPrivateExport(t *testing.T) {
 		base := fixture(t, sampling, true)
 		for o := 1; o <= 8; o++ {
 			t.Run(fmt.Sprintf("%s/%d", sampling, o), func(t *testing.T) {
-				source := bytes.Join([][]byte{base[:2], metadata(byte(o)), []byte("\xff\xe2\x00\x06MPF\x00"), base[2:], []byte("private video\xff\xd9")}, nil)
+				source := bytes.Join([][]byte{base[:2], metadata(byte(o)), base[2:]}, nil)
 				src := filepath.Join(t.TempDir(), "test.jpg")
 				if err := os.WriteFile(src, source, 0600); err != nil {
 					t.Fatal(err)

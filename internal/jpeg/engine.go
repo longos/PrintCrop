@@ -57,17 +57,22 @@ func CropWithOptions(ctx context.Context, binary string, source []byte, r image.
 	if !h.Accepts(r) || h.Size.X*h.Size.Y > 64_000_000 {
 		return nil, errors.New("invalid crop or image exceeds pixel limit")
 	}
-	if !opts.StripMetadata && h.mpfBase != 0 {
-		return cropMPF(ctx, binary, input, h, r)
+	if h.mpfBase != 0 {
+		result, err := cropMPF(ctx, binary, input, h, r, opts.StripMetadata)
+		if opts.StripMetadata && (errors.Is(err, errMPFIndex) || errors.Is(err, errMPFLayout) ||
+			errors.Is(err, errHDRMetadata) || errors.Is(err, errHDRGeometry) || errors.Is(err, errMotion) || errors.Is(err, errICC)) {
+			return nil, errors.Join(err, errPrivateLayers)
+		}
+		return result, err
 	}
 	var trailer []byte
 	if opts.StripMetadata {
-		if !CanNormalize(h.Frame, r.Size()) {
-			return nil, ErrPartial
+		if err := validatePrivateLayers(h, input[h.end:]); err != nil {
+			return nil, err
 		}
 		h.markers, err = privateMarkers(h.markers)
 		if err != nil {
-			return nil, err
+			return nil, errors.Join(err, errPrivateLayers)
 		}
 	} else {
 		trailer = input[h.end:]
@@ -75,16 +80,34 @@ func CropWithOptions(ctx context.Context, binary string, source []byte, r image.
 			return nil, err
 		}
 	}
-	encoded, err := cropDCT(ctx, binary, input[:h.end], r)
+	body, expected, err := cropStream(ctx, binary, input[:h.end], &h, r, opts.StripMetadata)
 	if err != nil {
 		return nil, err
 	}
+	result, err := assembleJPEG(body, h, expected, trailer)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateTrailer(result[len(result)-len(trailer):], h.markers); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func cropStream(ctx context.Context, binary string, input []byte, h *header, r image.Rectangle, normalize bool) ([]byte, image.Point, error) {
+	if normalize && !CanNormalize(h.Frame, r.Size()) {
+		return nil, image.Point{}, ErrPartial
+	}
+	encoded, err := cropDCT(ctx, binary, input, r)
+	if err != nil {
+		return nil, image.Point{}, err
+	}
 	expected := r.Size()
-	if opts.StripMetadata && h.Orientation != 1 {
+	if normalize && h.Orientation != 1 {
 		// Crop first. jpegtran otherwise interprets the crop in rotated coordinates.
 		encoded, err = transform(ctx, binary, encoded, orientationArgs[h.Orientation]...)
 		if err != nil {
-			return nil, err
+			return nil, image.Point{}, err
 		}
 		expected = h.Display(r).Size()
 		if h.Orientation >= 5 {
@@ -96,9 +119,9 @@ func CropWithOptions(ctx context.Context, binary string, source []byte, r image.
 	}
 	body, err := jpegBody(encoded)
 	if err != nil {
-		return nil, err
+		return nil, image.Point{}, err
 	}
-	if opts.StripMetadata {
+	if normalize {
 		// Keep the encoder's color signaling without source density or thumbnails.
 		prefix := encoded[2 : len(encoded)-len(body)]
 		var technical [][]byte
@@ -115,14 +138,7 @@ func CropWithOptions(ctx context.Context, binary string, source []byte, r image.
 		}
 		h.markers = append(technical, h.markers...)
 	}
-	result, err := assembleJPEG(body, h, expected, trailer)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateTrailer(result[len(result)-len(trailer):], h.markers); err != nil {
-		return nil, err
-	}
-	return result, nil
+	return body, expected, nil
 }
 
 func cropDCT(ctx context.Context, binary string, input []byte, r image.Rectangle) ([]byte, error) {

@@ -3,9 +3,11 @@ package jpeg
 import (
 	"bytes"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -35,25 +37,33 @@ type gainDirectory struct {
 	Other []struct{} `xml:",any"`
 }
 
-type gainDescriptor struct{ marker, start, end int }
+type gainDescriptor struct {
+	marker, start, end int
+	properties         [2]map[string]string
+}
+
+var gainParameters = [...]string{"GainMapMin", "GainMapMax", "HDRCapacityMin", "HDRCapacityMax", "Gamma", "OffsetSDR", "OffsetHDR"}
 
 var gainLength = regexp.MustCompile(`(?:[[:space:]](?:[[:alnum:]_.-]+:)?Length[[:space:]]*=[[:space:]]*["']|<(?:[[:alnum:]_.-]+:)?Length>[[:space:]]*)([0-9]+)(?:[[:space:]]*</|["'])`)
 
-func inspectGainMetadata(primary, gain [][]byte, length int) (gainDescriptor, error) {
+func inspectGainMetadata(primary, gain [][]byte, length int, private bool) (gainDescriptor, error) {
 	var iso [2]bool
 	var description gainDescriptor
 	for i, markers := range [][][]byte{primary, gain} {
 		properties := make(map[string]string)
+		description.properties[i] = properties
 		for j, m := range markers {
 			p := m[4:]
 			switch {
 			case m[1] == 0xe2 && bytes.HasPrefix(p, []byte(isoGainMap)):
 				meta := p[len(isoGainMap):]
 				if iso[i] || len(meta) < 4 || be.Uint32(meta) != 0 ||
-					(i == 0 && len(meta) != 4) || (i == 1 && len(meta) == 4) {
+					(i == 0 && len(meta) != 4) || (i == 1 && (len(meta) == 4 || private && !validISOGainParameters(meta))) {
 					return gainDescriptor{}, errHDRMetadata
 				}
 				iso[i] = true
+			case private && appleGainMarker(m):
+				return gainDescriptor{}, errHDRMetadata
 			case m[1] == 0xe1 && bytes.HasPrefix(p, []byte(extendedXMPSignature)):
 				return gainDescriptor{}, errHDRMetadata
 			case m[1] == 0xe1 && bytes.HasPrefix(p, []byte(standardXMPSignature)):
@@ -62,7 +72,7 @@ func inspectGainMetadata(primary, gain [][]byte, length int) (gainDescriptor, er
 				if declaresMotionPhoto(packet) {
 					return gainDescriptor{}, errMotion
 				}
-				start, end, err := readGainPacket(packet, length, properties)
+				start, end, err := readGainPacket(packet, length, properties, private)
 				if err != nil {
 					return gainDescriptor{}, errHDRMetadata
 				}
@@ -70,7 +80,14 @@ func inspectGainMetadata(primary, gain [][]byte, length int) (gainDescriptor, er
 					if description.end != 0 || i != 0 {
 						return gainDescriptor{}, errHDRMetadata
 					}
-					description = gainDescriptor{j, packetAt + start, packetAt + end}
+					description.marker, description.start, description.end = j, packetAt+start, packetAt+end
+				}
+			}
+		}
+		if private {
+			for name := range properties {
+				if name != "Version" && (i == 0 || name != "BaseRenditionIsHDR" && !slices.Contains(gainParameters[:], name)) {
+					return gainDescriptor{}, errHDRMetadata
 				}
 			}
 		}
@@ -84,9 +101,11 @@ func inspectGainMetadata(primary, gain [][]byte, length int) (gainDescriptor, er
 	return description, nil
 }
 
-func readGainPacket(packet []byte, length int, properties map[string]string) (int, int, error) {
+func readGainPacket(packet []byte, length int, properties map[string]string, private bool) (int, int, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(packet))
 	var start, end int
+	var stack []xml.Name
+	rdfDescription := xml.Name{Space: "http://www.w3.org/1999/02/22-rdf-syntax-ns#", Local: "Description"}
 	declare := func(name xml.Name, value string) bool {
 		if name.Space != gainNamespace {
 			return true
@@ -106,26 +125,35 @@ func readGainPacket(packet []byte, length int, properties map[string]string) (in
 		if err != nil {
 			return 0, 0, errHDRMetadata
 		}
+		if _, ok := token.(xml.EndElement); ok {
+			stack = stack[:len(stack)-1]
+			continue
+		}
 		e, ok := token.(xml.StartElement)
 		if !ok {
 			continue
 		}
+		inDescription := len(stack) != 0 && stack[len(stack)-1] == rdfDescription
 		for _, attr := range e.Attr {
-			if !declare(attr.Name, attr.Value) {
+			if (private && attr.Name.Space == gainNamespace && e.Name != rdfDescription) || !declare(attr.Name, attr.Value) {
 				return 0, 0, errHDRMetadata
 			}
 		}
 		switch {
-		case e.Name.Space == "http://www.metadataworkinggroup.com/schemas/regions/":
+		case !private && e.Name.Space == "http://www.metadataworkinggroup.com/schemas/regions/":
 			return 0, 0, errHDRMetadata
 		case e.Name.Space == gainNamespace:
-			var value string
-			if err := decoder.DecodeElement(&value, &e); err != nil || !declare(e.Name, value) {
+			var value struct {
+				Text     string     `xml:",chardata"`
+				Children []struct{} `xml:",any"`
+			}
+			if err := decoder.DecodeElement(&value, &e); err != nil || len(value.Children) != 0 ||
+				(private && !inDescription) || !declare(e.Name, value.Text) {
 				return 0, 0, errHDRMetadata
 			}
 		case e.Name == (xml.Name{Space: gainContainer, Local: "Directory"}):
 			var directory gainDirectory
-			if end != 0 || decoder.DecodeElement(&directory, &e) != nil || !directory.matches(length) {
+			if end != 0 || (private && !inDescription) || decoder.DecodeElement(&directory, &e) != nil || !directory.matches(length) {
 				return 0, 0, errHDRMetadata
 			}
 			raw := packet[before:int(decoder.InputOffset())]
@@ -142,13 +170,15 @@ func readGainPacket(packet []byte, length int, properties map[string]string) (in
 			if end == 0 {
 				return 0, 0, errHDRMetadata
 			}
+		default:
+			stack = append(stack, e.Name)
 		}
 	}
 }
 
 func validGainProperties(p map[string]string) bool {
 	values := map[string]float64{"GainMapMin": 0, "HDRCapacityMin": 0, "Gamma": 1, "OffsetSDR": 1.0 / 64, "OffsetHDR": 1.0 / 64}
-	for _, name := range []string{"GainMapMin", "GainMapMax", "HDRCapacityMin", "HDRCapacityMax", "Gamma", "OffsetSDR", "OffsetHDR"} {
+	for _, name := range gainParameters {
 		raw, present := p[name]
 		if !present {
 			if _, optional := values[name]; !optional {
@@ -231,4 +261,61 @@ func (d gainDescriptor) setLength(markers [][]byte, n int) error {
 		markers[d.marker] = m
 	}
 	return err
+}
+
+// Retain only the fixed-size ISO parameter fields for writer version 0.
+func validISOGainParameters(meta []byte) bool {
+	if len(meta) < 5 || meta[4]&^byte(0xcc) != 0 {
+		return false
+	}
+	fields := 7 // Two headroom values and five parameters per channel.
+	if meta[4]&0x80 != 0 {
+		fields = 17
+	}
+	if meta[4]&8 != 0 {
+		return len(meta) == 9+4*fields && be.Uint32(meta[5:]) != 0
+	}
+	if len(meta) != 5+8*fields {
+		return false
+	}
+	for i := 9; i < len(meta); i += 8 {
+		if be.Uint32(meta[i:]) == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func (d gainDescriptor) privateMarkers(markers [][]byte, primary bool, length int) ([][]byte, error) {
+	out, err := privateMarkers(markers)
+	if err != nil {
+		return nil, err
+	}
+	var packet bytes.Buffer
+	packet.WriteString(standardXMPSignature)
+	fmt.Fprintf(&packet, `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:hdrgm="%s" hdrgm:Version="1.0"`, gainNamespace)
+	if primary {
+		fmt.Fprintf(&packet, ` xmlns:Container="%s" xmlns:Item="%s"><Container:Directory><rdf:Seq><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary"/></rdf:li><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="GainMap" Item:Length="%d"/></rdf:li></rdf:Seq></Container:Directory>`, gainContainer, gainItemSpace, length)
+	} else {
+		for _, name := range append(gainParameters[:], "BaseRenditionIsHDR") {
+			if value, ok := d.properties[1][name]; ok {
+				fmt.Fprintf(&packet, ` hdrgm:%s="`, name)
+				_ = xml.EscapeText(&packet, []byte(value))
+				packet.WriteByte('"')
+			}
+		}
+		packet.WriteByte('>')
+	}
+	packet.WriteString(`</rdf:Description></rdf:RDF></x:xmpmeta>`)
+	m, err := segment(0xe1, packet.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, m)
+	for _, m := range markers {
+		if m[1] == 0xe2 && bytes.HasPrefix(m[4:], []byte(isoGainMap)) {
+			out = append(out, m)
+		}
+	}
+	return out, nil
 }

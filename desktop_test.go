@@ -20,7 +20,7 @@ func TestPrivateDesktop(t *testing.T) {
 	if err := jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 45, 33)), nil); err != nil {
 		t.Fatal(err)
 	}
-	source := bytes.Join([][]byte{b.Bytes()[:2], []byte("\xff\xfe\x00\x08secret"), b.Bytes()[2:], []byte("trailer")}, nil)
+	source := bytes.Join([][]byte{b.Bytes()[:2], []byte("\xff\xfe\x00\x08secret"), b.Bytes()[2:]}, nil)
 	src := filepath.Join(t.TempDir(), "photo.jpg")
 	if err := os.WriteFile(src, source, 0600); err != nil {
 		t.Fatal(err)
@@ -34,9 +34,7 @@ func TestPrivateDesktop(t *testing.T) {
 	if err != nil || p.Error != "" {
 		t.Fatal(err, p.Error)
 	}
-	if _, err := d.Preview(t.Context(), p.ID, "proof", false); err == nil {
-		t.Fatal("standard export must not drop trailer")
-	}
+
 	if _, err := d.Preview(t.Context(), p.ID, "proof", true); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +60,7 @@ func TestPrivateDesktop(t *testing.T) {
 			t.Fatal(s)
 		}
 		out, err := os.ReadFile(filepath.Join(d.dir, p.Name))
-		if err != nil || bytes.Contains(out, []byte("secret")) || bytes.Contains(out, []byte("trailer")) {
+		if err != nil || bytes.Contains(out, []byte("secret")) {
 			t.Fatal("private output", err)
 		}
 		if _, err := jpeg.Decode(bytes.NewReader(out)); err != nil {

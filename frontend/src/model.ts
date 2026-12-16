@@ -25,13 +25,13 @@ export function shortcut(key:string,meta:boolean,tag:string,editable=false){
 const jpegErrors:Record<string,string>={
  'invalid or unsupported JPEG':'Nie można odczytać struktury JPEG lub metadanych EXIF.',
  'unsupported data after JPEG end marker':'Plik zawiera dodatkowe dane po obrazie JPEG. Eksport mógłby je utracić.',
- 'unsupported Motion Photo trailer':'To zdjęcie Motion Photo ma dołączony film. Aby zapisać samo zdjęcie, wybierz „Usuń dane prywatne”.',
+ 'unsupported Motion Photo trailer':'To zdjęcie Motion Photo ma dołączony film. PrintCrop wstrzymuje eksport.',
  'invalid or unsupported Samsung SEF trailer':'Nie można bezpiecznie zachować struktury metadanych Samsung SEF.',
- 'unsupported Samsung SEF record':'Plik zawiera nieobsługiwany rekord Samsung SEF. Aby zapisać samo zdjęcie, wybierz „Usuń dane prywatne”.',
+ 'unsupported Samsung SEF record':'Plik zawiera nieobsługiwany rekord Samsung SEF.',
  'unsupported multi-picture JPEG':'Ten JPEG zawiera nieobsługiwany układ obrazów MPF.',
  'invalid MPF image index':'Indeks MPF zawiera nieprawidłowe długości lub przesunięcia obrazów.',
  'unsupported or inconsistent HDR gain map metadata':'Nie można bezpiecznie zachować metadanych mapy HDR w tym JPEG.',
- 'crop cannot be mapped losslessly to the HDR gain map':'Kadr nie pasuje dokładnie do siatki mapy HDR. Zmień kadr lub wybierz „Usuń dane prywatne”, aby zapisać samo zdjęcie.',
+ 'crop cannot be mapped losslessly to the HDR gain map':'Kadr nie pasuje dokładnie do siatki mapy HDR. Zmień kadr i sprawdź podgląd odbitki.',
  'invalid or unsupported Photoshop image resources':'Nie można bezpiecznie przetworzyć metadanych Photoshop.',
  'invalid or unsupported extended XMP':'Rozszerzone metadane XMP są niespójne lub mają nieobsługiwaną strukturę.',
  'unsupported XMP thumbnail':'Eksport nie obsługuje osadzonej miniatury XMP.',
@@ -39,7 +39,7 @@ const jpegErrors:Record<string,string>={
 }
 export function message(e:unknown){
  const text=e instanceof Error?e.message:String(e)
- return Object.hasOwn(jpegErrors,text)?jpegErrors[text]:text
+ return text.split('\n').map(line=>Object.hasOwn(jpegErrors,line)?jpegErrors[line]:line).join(' ')
 }
 
 export function needsAdjustment(p:Photo,strip:boolean){

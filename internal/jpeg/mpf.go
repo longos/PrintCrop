@@ -122,7 +122,7 @@ func mpGainStream(data []byte, h header, mp mpIndex) ([]byte, int, error) {
 	return data[gainStart:], primarySize, nil
 }
 
-func cropMPF(ctx context.Context, binaryPath string, input []byte, primary header, r image.Rectangle) ([]byte, error) {
+func cropMPF(ctx context.Context, binaryPath string, input []byte, primary header, r image.Rectangle, private bool) ([]byte, error) {
 	mp, err := readMPIndex(primary)
 	if err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ func cropMPF(ctx context.Context, binaryPath string, input []byte, primary heade
 	if gain.Size.X*gain.Size.Y > 64_000_000 || !supportedGainMPF(gain) {
 		return nil, errHDRMetadata
 	}
-	xmp, err := inspectGainMetadata(primary.markers, gain.markers, len(gainData))
+	xmp, err := inspectGainMetadata(primary.markers, gain.markers, len(gainData), private)
 	if err != nil {
 		return nil, err
 	}
@@ -146,31 +146,43 @@ func cropMPF(ctx context.Context, binaryPath string, input []byte, primary heade
 	if !ok {
 		return nil, errHDRGeometry
 	}
-	gain, err = parse(gainData, gr.Size())
+	if private {
+		// The primary orientation is applied to both stored images by HDR readers.
+		if gain.Orientation != 1 && gain.Orientation != primary.Orientation {
+			return nil, errHDRMetadata
+		}
+		gain.Orientation = primary.Orientation
+		if !CanNormalize(gain.Frame, gr.Size()) {
+			return nil, errHDRGeometry
+		}
+		gain.markers, err = xmp.privateMarkers(gain.markers, false, 0)
+	} else {
+		gain, err = parse(gainData, gr.Size())
+	}
 	if err != nil {
 		return nil, err
 	}
-	gainEncoded, err := cropDCT(ctx, binaryPath, gainData, gr)
+	gainBody, gainSize, err := cropStream(ctx, binaryPath, gainData, &gain, gr, private)
 	if err != nil {
 		return nil, err
 	}
-	gainBody, err := jpegBody(gainEncoded)
+	gainOut, err := assembleJPEG(gainBody, gain, gainSize, nil)
 	if err != nil {
 		return nil, err
 	}
-	gainOut, err := assembleJPEG(gainBody, gain, gr.Size(), nil)
-	if err != nil {
-		return nil, err
-	}
-	if err := xmp.setLength(primary.markers, len(gainOut)); err != nil {
+	if private {
+		primary.markers, err = xmp.privateMarkers(primary.markers, true, len(gainOut))
+		if err != nil {
+			return nil, err
+		}
+		marker, index := privateMPIndex()
+		primary.markers = append(primary.markers, marker)
+		mp = index
+	} else if err := xmp.setLength(primary.markers, len(gainOut)); err != nil {
 		return nil, err
 	}
 
-	encoded, err := cropDCT(ctx, binaryPath, input[:primary.end], r)
-	if err != nil {
-		return nil, err
-	}
-	body, err := jpegBody(encoded)
+	body, expected, err := cropStream(ctx, binaryPath, input[:primary.end], &primary, r, private)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +191,7 @@ func cropMPF(ctx context.Context, binaryPath string, input []byte, primary heade
 	mp.order.PutUint32(mp.entries[4:], uint32(primarySize))
 	mp.order.PutUint32(mp.entries[20:], uint32(len(gainOut)))
 	mp.order.PutUint32(mp.entries[24:], uint32(primarySize-base))
-	result, err := assembleJPEG(body, primary, r.Size(), gainOut)
+	result, err := assembleJPEG(body, primary, expected, gainOut)
 	if err != nil {
 		return nil, err
 	}
@@ -196,11 +208,37 @@ func cropMPF(ctx context.Context, binaryPath string, input []byte, primary heade
 	if err != nil || size != got.end || !bytes.Equal(stream, gainOut) {
 		return nil, errMPFIndex
 	}
-	_, err = inspectGainMetadata(got.markers, gain.markers, len(stream))
+	_, err = inspectGainMetadata(got.markers, gain.markers, len(stream), private)
 	if err != nil {
 		return nil, err
 	}
 	return result, nil
+}
+
+// Build a two-image MP index without copying any private padding or attributes.
+func privateMPIndex() ([]byte, mpIndex) {
+	const entriesAt = 50
+	marker := make([]byte, 8+entriesAt+32)
+	marker[0], marker[1] = 0xff, 0xe2
+	be.PutUint16(marker[2:], uint16(len(marker)-2))
+	copy(marker[4:], mpfSignature)
+	copy(marker[8:], "MM\x00*")
+	tiff := marker[8:]
+	be.PutUint32(tiff[4:], 8)
+	be.PutUint16(tiff[8:], 3)
+	for i, field := range [...]struct {
+		kind         uint16
+		count, value uint32
+	}{{7, 4, 0x30313030}, {4, 1, 2}, {7, 32, entriesAt}} {
+		at := 10 + 12*i
+		be.PutUint16(tiff[at:], 0xb000+uint16(i))
+		be.PutUint16(tiff[at+2:], field.kind)
+		be.PutUint32(tiff[at+4:], field.count)
+		be.PutUint32(tiff[at+8:], field.value)
+	}
+	entries := tiff[entriesAt:]
+	be.PutUint32(entries, 0x030000)
+	return marker, mpIndex{be, entries}
 }
 
 // Some Ultra HDR writers put a version-only MP Attributes IFD in the map.
