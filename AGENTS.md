@@ -1,38 +1,28 @@
 # AGENTS.md — zasady pracy nad PrintCrop
 
-## Źródło prawdy
-Przeczytaj PLAN.md i aktualny stan repozytorium przed zmianami. PLAN.md definiuje wymagania i priorytety. Ten plik definiuje zasady pracy. Dokumentuj istotne decyzje i odstępstwa; nie zmieniaj wymagań samodzielnie.
-
-## Zasady techniczne
-- Najpierw P0, małe pionowe przyrosty z testami. Nie implementuj P1/P2 kosztem MVP.
-- Nigdy nie rekompresuj finalnego JPEG, nie skaluj go i nie modyfikuj oryginałów. W razie niemożności bezstratnej operacji zakończ ją jawnym błędem.
-- Rozdziel logikę domenową, integrację JPEG, I/O i UI. Backend Go pozostaje autorytatywnym źródłem geometrii eksportu; frontend nie może stosować innego algorytmu zaokrągleń.
-- Preferuj prostą implementację, standard library Go i minimalną liczbę zależności. Nie dodawaj CGO do silnika JPEG bez uzasadnienia pomiarami (Wails może mieć własne zależności natywne).
-- Nie uruchamiaj poleceń przez shell z danymi użytkownika; sprawdzaj ścieżki i błędy. Ogranicz pamięć, liczbę procesów i kolejki. Uwzględniaj anulowanie i nie blokuj UI.
-- Przed użyciem API biblioteki sprawdź dokumentację dla faktycznie wybranej wersji. Nie wymyślaj API.
-- Brak telemetrii, usług zewnętrznych i przesyłania zdjęć. Nie dodawaj zależności pobieranych w runtime.
-- Kod, identyfikatory i komentarze po angielsku; dokumentacja projektowa po polsku. UI przygotuj co najmniej w języku polskim; nie rozbudowuj systemu lokalizacji w MVP bez potrzeby.
-
 ## Workflow
-1. Sprawdź git status, istniejące pliki, dostępne narzędzia i bieżące punkty PLAN.md.
-2. Wybierz najbliższy niezrealizowany etap P0 i zapisz krótki zakres.
-3. Implementuj wraz z testami; nie zmieniaj niezwiązanych plików.
-4. Uruchom odpowiednie testy, formatowanie, lint i build. Dla Go minimum gofmt, go test ./..., go vet ./... gdy projekt na to pozwala. Dla frontendu typecheck/test/build zgodnie ze skryptami package.json.
-5. Aktualizuj PLAN.md (odhaczaj wyłącznie zweryfikowane zadania), README i CHANGELOG.md, gdy jest to zasadne.
-6. Raportuj zmiany, wyniki poleceń, ograniczenia i następny krok. Nie twierdź, że testy lub benchmarki wykonano, jeśli nie zostały uruchomione.
+
+1. Na początku wątku przeczytaj AGENTS.md i PLAN.md oraz sprawdź stan Git, kod i potrzebne narzędzia. PLAN.md określa wymagania, architekturę i priorytety. W kolejnych krokach wracaj do potrzebnych sekcji.
+2. Wybierz najbliższe otwarte zadanie P0 i zapisz krótki zakres. Pracuj małymi przyrostami z testami. Windows, Linux i macOS są obowiązkowe w P0. P1 i P2 realizuj po zabezpieczeniu MVP.
+3. Uruchom odpowiednie testy, formatowanie, lint i build. Dla Go minimum gofmt, go test ./... i go vet ./..., gdy projekt na to pozwala. Dla frontendu użyj skryptów typecheck, test i build z package.json.
+4. Od razu zwracaj użytkownikowi uwagę na potrzebę aktualizacji dokumentacji przy każdej zmianie lub propozycji zmiany architektury, koncepcji, wymagań lub zakresu, także zgłoszonej w trakcie pracy. Wskaż pliki i krótko opisz, co trzeba zmienić. Uzgodnione wymagania, zakres, architekturę i priorytety zapisuj w PLAN.md, zasady pracy w AGENTS.md. Aktualizuj README i CHANGELOG.md, gdy zmiana ich dotyczy.
+5. Odhaczaj wyłącznie zweryfikowane zadania. Raportuj krótko zmiany, wykonane kontrole, ograniczenia i następny krok. Przy zmianie wątku zachowaj aktualny stan, otwarte problemy i najbliższy krok w PLAN.md. Szczegóły zakończonych prac dopisuj do historii wskazanej w planie.
+
+## Zasady techniczne i bezpieczeństwo
+
+- Przestrzegaj kontraktu eksportu z PLAN.md. W razie niemożności bezstratnej operacji zgłoś jawny błąd. Go jest jedynym źródłem geometrii eksportu.
+- Rozdziel logikę domenową, integrację JPEG, I/O i UI. Preferuj prostą implementację, standard library Go i minimalne zależności. CGO w silniku JPEG wymaga uzasadnienia pomiarami. Wails może mieć zależności natywne. Przed użyciem API sprawdź dokumentację wybranej wersji.
+- Sprawdzaj ścieżki i błędy. Nie przekazuj danych użytkownika do powłoki. Ogranicz pamięć, procesy i kolejki. Uwzględnij anulowanie i responsywność UI. Aplikacja nie używa usług zewnętrznych, nie przesyła zdjęć i nie pobiera zależności podczas działania.
+- Pisz kod, identyfikatory i komentarze po angielsku, dokumentację projektową po polsku. UI ma obsługiwać co najmniej polski bez zbędnej rozbudowy lokalizacji w MVP.
+- Podejmuj odwracalne decyzje samodzielnie. Pytaj o blokery dotyczące bezstratności, bezpieczeństwa danych, licencji lub zmiany stacku. Nie zmieniaj wymagań bez uzgodnienia ani plików poza zakresem. Zachowuj licencje dystrybuowanych komponentów i weryfikuj binaria przed deklarowaniem zgodności ARM64.
+- Nie usuwaj istniejących danych, nie resetuj zmian użytkownika i nie wykonuj force push. Instalacja globalna i sudo wymagają zgody. Publikacja repozytorium, podpisywanie i notaryzacja wymagają wyraźnego polecenia.
 
 ## Commity
-Commity w repozytorium PrintCrop wykonuj wyłącznie w dedykowanym czacie „📦 PrintCrop — Git & Changelog”. W pozostałych czatach pozostaw zmiany bez commita.
+
+Commity wykonuj wyłącznie w dedykowanym czacie „📦 PrintCrop — Git & Changelog”. W pozostałych czatach pozostaw zmiany bez commita.
 
 ## Oszczędzanie tokenów
-- Domyślnie pracujemy na modelu GPT-6.2 Sol z poziomem wysiłku Medium.
-- Jeśli uznasz, że zadanie wymaga Astry, zasugeruj użytkownikowi zmianę modelu. Wskaż konkretną wersję Astry i odpowiedni poziom wysiłku oraz krótko uzasadnij wybór. Decyzję o zmianie pozostaw użytkownikowi.
-- Na początku wątku przeczytaj AGENTS.md i PLAN.md. Potem wracaj tylko do potrzebnych sekcji, chyba że pliki się zmieniły. Do ustalenia stanu prac używaj też git status i aktualnego kodu.
-- Wyszukuj konkretne symbole i czytaj potrzebne fragmenty. Pomijaj katalogi zależności, cache i artefakty kompilacji, chyba że są potrzebne do diagnozy.
-- Z długich logów pokazuj podsumowanie i istotne błędy. Przy seryjnych testach podawaj liczbę sukcesów i grupuj błędy według przyczyny. Zrzuty ekranu stosuj do weryfikacji wyglądu lub interakcji.
-- Podczas diagnozy używaj małych, reprezentatywnych próbek. Pełną serię 201 zdjęć sprawdzaj przy zmianach wpływających na zgodność JPEG lub eksport oraz gdy wymaga tego kryterium akceptacji. Przy zmianach samego wyglądu pomiń tę dodatkową próbę.
-- Zachowaj wymagane testy, kontrolę bezstratności i ochronę oryginałów. Oszczędzaj przede wszystkim na ilości powtarzanych danych i opisów.
-- Raportuj krótko. Przy przekazaniu prac do nowego wątku zapisz w PLAN.md stan weryfikacji, otwarte problemy i najbliższy krok, bez powielania historii rozmowy.
 
-## Bezpieczeństwo i decyzje
-Nie usuwaj istniejących danych, nie resetuj zmian użytkownika, nie wykonuj force push, nie instaluj globalnie narzędzi ani nie używaj sudo bez zgody. Nie publikuj repozytorium ani nie podpisuj/notaryzuj aplikacji bez wyraźnego polecenia. Samodzielnie podejmuj odwracalne decyzje techniczne; pytaj o blokery dotyczące bezstratności, bezpieczeństwa danych, licencji albo zmiany stacku. Nie deklaruj natywnej zgodności ARM64 bez weryfikacji binariów. Zachowuj informacje licencyjne dystrybuowanych komponentów.
+- Domyślnie GPT-6.2 Sol, Medium. Jeśli zadanie wymaga Astry, zasugeruj wersję i poziom wysiłku, krótko uzasadnij wybór i pozostaw decyzję użytkownikowi.
+- Czytaj potrzebne fragmenty. Sięgaj do zależności, cache i artefaktów tylko w razie potrzeby. Z logów pokazuj wyniki i istotne błędy, grupując je przy testach seryjnych. Używaj zrzutów do sprawdzania wyglądu lub interakcji.
+- Diagnozuj na reprezentatywnych próbkach. Pełne 201 zdjęć sprawdzaj przy zmianach zgodności JPEG lub eksportu oraz gdy wymaga tego kryterium akceptacji. Przy zmianie samego wyglądu pomiń tę dodatkową próbę. Zachowaj wszystkie wymagane kontrole.
