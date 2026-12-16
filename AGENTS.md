@@ -21,5 +21,18 @@ Przeczytaj PLAN.md i aktualny stan repozytorium przed zmianami. PLAN.md definiuj
 5. Aktualizuj PLAN.md (odhaczaj wyłącznie zweryfikowane zadania), README i CHANGELOG.md, gdy jest to zasadne.
 6. Raportuj zmiany, wyniki poleceń, ograniczenia i następny krok. Nie twierdź, że testy lub benchmarki wykonano, jeśli nie zostały uruchomione.
 
+## Commity
+Commity w repozytorium PrintCrop wykonuj wyłącznie w dedykowanym czacie „📦 PrintCrop — Git & Changelog”. W pozostałych czatach pozostaw zmiany bez commita.
+
+## Oszczędzanie tokenów
+- Domyślnie pracujemy na modelu GPT-6.2 Sol z poziomem wysiłku Medium.
+- Jeśli uznasz, że zadanie wymaga Astry, zasugeruj użytkownikowi zmianę modelu. Wskaż konkretną wersję Astry i odpowiedni poziom wysiłku oraz krótko uzasadnij wybór. Decyzję o zmianie pozostaw użytkownikowi.
+- Na początku wątku przeczytaj AGENTS.md i PLAN.md. Potem wracaj tylko do potrzebnych sekcji, chyba że pliki się zmieniły. Do ustalenia stanu prac używaj też git status i aktualnego kodu.
+- Wyszukuj konkretne symbole i czytaj potrzebne fragmenty. Pomijaj katalogi zależności, cache i artefakty kompilacji, chyba że są potrzebne do diagnozy.
+- Z długich logów pokazuj podsumowanie i istotne błędy. Przy seryjnych testach podawaj liczbę sukcesów i grupuj błędy według przyczyny. Zrzuty ekranu stosuj do weryfikacji wyglądu lub interakcji.
+- Podczas diagnozy używaj małych, reprezentatywnych próbek. Pełną serię 201 zdjęć sprawdzaj przy zmianach wpływających na zgodność JPEG lub eksport oraz gdy wymaga tego kryterium akceptacji. Przy zmianach samego wyglądu pomiń tę dodatkową próbę.
+- Zachowaj wymagane testy, kontrolę bezstratności i ochronę oryginałów. Oszczędzaj przede wszystkim na ilości powtarzanych danych i opisów.
+- Raportuj krótko. Przy przekazaniu prac do nowego wątku zapisz w PLAN.md stan weryfikacji, otwarte problemy i najbliższy krok, bez powielania historii rozmowy.
+
 ## Bezpieczeństwo i decyzje
 Nie usuwaj istniejących danych, nie resetuj zmian użytkownika, nie wykonuj force push, nie instaluj globalnie narzędzi ani nie używaj sudo bez zgody. Nie publikuj repozytorium ani nie podpisuj/notaryzuj aplikacji bez wyraźnego polecenia. Samodzielnie podejmuj odwracalne decyzje techniczne; pytaj o blokery dotyczące bezstratności, bezpieczeństwa danych, licencji albo zmiany stacku. Nie deklaruj natywnej zgodności ARM64 bez weryfikacji binariów. Zachowuj informacje licencyjne dystrybuowanych komponentów.
