@@ -63,22 +63,42 @@ class ReleaseTests(unittest.TestCase):
                 {"name": file.name, "state": "uploaded", "digest": "sha256:" + release.digest(file)}
                 for file in assets
             ])
-            with (
-                patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/master",
-                           GITHUB_EVENT_PATH=str(event), GITHUB_REPOSITORY="user/example", GITHUB_SHA="tested"),
-                patch.object(release, "version", return_value="1.2.3"),
-                patch.object(release, "ROOT", directory),
-                patch.object(release, "previous_version", return_value="1.2.2"),
-                patch.object(release, "notes_for", return_value="release details"),
-                patch.object(release, "gh", side_effect=["", "[]", "", "42\ttrue\ttested", "", digests, "[]", ""]) as gh,
-                patch.object(release.subprocess, "check_output", return_value="tested"),
-            ):
-                release.publish(directory, ["macos-arm64"])
-                uploads = [c.args for c in gh.call_args_list if c.args[:2] == ("release", "upload")]
-                self.assertEqual(len(uploads), 1)
-                self.assertEqual(uploads[0][3:5], tuple(assets))
-                self.assertEqual(gh.call_args.args[:2], ("release", "edit"))
-                self.assertIn("--draft=false", gh.call_args.args)
+            draft = {"id": 42, "tag_name": "v1.2.3", "draft": True, "target_commitish": "tested"}
+            for existing in (None, draft, {**draft, "target_commitish": "other"}):
+                with self.subTest(existing=existing):
+                    pages = [[]] if existing is None else [[], [existing]]
+                    responses = [json.dumps(pages), "[]"]
+                    if existing is None:
+                        responses.append(json.dumps(draft))
+                    responses.extend(["", digests, "[]", ""])
+                    with (
+                        patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/master",
+                                   GITHUB_EVENT_PATH=str(event), GITHUB_REPOSITORY="user/example", GITHUB_SHA="tested"),
+                        patch.object(release, "version", return_value="1.2.3"),
+                        patch.object(release, "ROOT", directory),
+                        patch.object(release, "previous_version", return_value="1.2.2"),
+                        patch.object(release, "notes_for", return_value="release details"),
+                        patch.object(release, "gh", side_effect=responses) as gh,
+                        patch.object(release.subprocess, "check_output", return_value="tested"),
+                    ):
+                        if existing is not None and existing["target_commitish"] != "tested":
+                            with self.assertRaisesRegex(SystemExit, "targets other, expected tested"):
+                                release.publish(directory, ["macos-arm64"])
+                            self.assertEqual(gh.call_count, 1)
+                            continue
+                        release.publish(directory, ["macos-arm64"])
+                        commands = [c.args for c in gh.call_args_list]
+                        self.assertEqual(sum("--paginate" in c for c in commands), 1)
+                        creates = [c for c in commands if c[:3] == ("api", "--method", "POST")]
+                        self.assertEqual(len(creates), 1 if existing is None else 0)
+                        if creates:
+                            self.assertIn("draft=true", creates[0])
+                            self.assertIn("target_commitish=tested", creates[0])
+                        uploads = [c for c in commands if c[:2] == ("release", "upload")]
+                        self.assertEqual(len(uploads), 1)
+                        self.assertEqual(uploads[0][3:5], tuple(assets))
+                        self.assertEqual(gh.call_args.args[:4], ("api", "--method", "PATCH", "repos/user/example/releases/42"))
+                        self.assertIn("draft=false", gh.call_args.args)
 
     def test_repeated_push_cannot_overwrite_a_published_release(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -93,7 +113,7 @@ class ReleaseTests(unittest.TestCase):
                 patch.object(release, "ROOT", directory),
                 patch.object(release, "previous_version", return_value="1.2.2"),
                 patch.object(release, "gh", side_effect=[
-                    "42\tfalse\ttested",
+                    json.dumps([[{"id": 42, "tag_name": "v1.2.3", "draft": False}]]),
                     json.dumps([{"ref": "refs/tags/v1.2.3", "object": {"type": "commit", "sha": "tested"}}]),
                 ]) as gh,
                 patch.object(release.subprocess, "check_output", return_value="tested"),
@@ -116,13 +136,16 @@ class ReleaseTests(unittest.TestCase):
                 patch.object(release, "ROOT", directory),
                 patch.object(release, "previous_version", return_value="1.2.2"),
                 patch.object(release, "notes_for", return_value="release details"),
-                patch.object(release, "gh", side_effect=["42\ttrue\ttested", "[]", "", "[]"]) as gh,
+                patch.object(release, "gh", side_effect=[
+                    json.dumps([[{"id": 42, "tag_name": "v1.2.3", "draft": True, "target_commitish": "tested"}]]),
+                    "[]", "", "[]",
+                ]) as gh,
                 patch.object(release.subprocess, "check_output", return_value="tested"),
             ):
                 with self.assertRaisesRegex(SystemExit, "asset digests"):
                     release.publish(directory)
                 self.assertIn(("release", "upload"), [c.args[:2] for c in gh.call_args_list])
-                self.assertNotIn(("release", "edit"), [c.args[:2] for c in gh.call_args_list])
+                self.assertNotIn(("api", "--method", "PATCH"), [c.args[:3] for c in gh.call_args_list])
 
     def test_linux_notice_gate_stops_before_github_calls(self):
         notice_text = (release.ROOT / "NOTICE").read_text(encoding="utf-8")

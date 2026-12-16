@@ -13,6 +13,8 @@ import (
 	"printcrop/internal/crop"
 )
 
+const neutralJFIF = "\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+
 const MaxBytes = 64 << 20
 
 var slot = make(chan struct{}, 1)
@@ -95,6 +97,23 @@ func CropWithOptions(ctx context.Context, binary string, source []byte, r image.
 	body, err := jpegBody(encoded)
 	if err != nil {
 		return nil, err
+	}
+	if opts.StripMetadata {
+		// Keep the encoder's color signaling without source density or thumbnails.
+		prefix := encoded[2 : len(encoded)-len(body)]
+		var technical [][]byte
+		for len(prefix) > 0 {
+			n := int(be.Uint16(prefix[2:])) + 2
+			m := prefix[:n]
+			switch {
+			case m[1] == 0xe0 && bytes.HasPrefix(m[4:], []byte("JFIF\x00")):
+				technical = append(technical, []byte(neutralJFIF))
+			case m[1] == 0xee && len(m) == 16 && bytes.HasPrefix(m[4:], []byte("Adobe")):
+				technical = append(technical, m)
+			}
+			prefix = prefix[n:]
+		}
+		h.markers = append(technical, h.markers...)
 	}
 	result, err := assembleJPEG(body, h, expected, trailer)
 	if err != nil {

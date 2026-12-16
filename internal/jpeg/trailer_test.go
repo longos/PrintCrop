@@ -99,7 +99,7 @@ func TestCropTrailer(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := parse(private, image.Point{})
-		if err != nil || got.end != len(private) || got.Size != rect.Size() || len(got.markers) != 0 {
+		if err != nil || got.end != len(private) || got.Size != rect.Size() || len(got.markers) != 1 || string(got.markers[0]) != neutralJFIF {
 			t.Fatal("unexpected private output", got.Info, err)
 		}
 	}

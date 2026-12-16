@@ -21,6 +21,9 @@ Szczegóły wykonanych prac, decyzje i wyniki testów są w [historii P0](doc/hi
 
 Zakres dystrybucji P0 to przenośne pakiety Windows 11 x64, Ubuntu 24.04 x64 i macOS ARM64. Numer pochodzi z `VERSION`. W bieżącej konfiguracji GitHub Release publikuje ZIP macOS i jego sumę SHA-256 po podbiciu wersji na `master` i udanej weryfikacji pakietu. CI korzysta z syntetycznych zdjęć. Własny kod ma licencję PolyForm Noncommercial 1.0.0 i informację o autorstwie Tomasza Drzymały. Autor zatwierdził wąski wyjątek LGPL dla pakietu Linux w [NOTICE](NOTICE). Zasady budowania i publikacji są w [instrukcji wydawania](doc/wydawanie.md), a warunki zależności w [rejestrze licencji](doc/licencje.md).
 
+- W 0.1.8 lokalna próba eksportu prywatnego objęła 201/201 zdjęć, w tym 136 profili ICC, jedno dopasowanie kadru i trzy odwrócone transformacje do kontroli DCT. Zweryfikowano dekodowanie, wymiary, zachowanie ICC, brak niedozwolonych znaczników i danych po EOI, DCT oraz SHA-256 źródeł.
+- [ ] **Empik Foto.** Potwierdzić import próbek z przywróconym neutralnym JFIF. Zweryfikować osobno JPEG SOF0 i SOF1.
+
 ### P1 — ergonomia
 
 - [ ] Własne proporcje, kolejne formaty odbitek, zapamiętywanie ostatniego formatu, katalogów i ustawień okna.
@@ -38,7 +41,7 @@ Zakres dystrybucji P0 to przenośne pakiety Windows 11 x64, Ubuntu 24.04 x64 i m
 - Go odpowiada za geometrię, pliki, metadane, sesje i eksport. Wails v3, Svelte i TypeScript obsługują UI w systemowym WebView. Ramkę rysujemy w SVG lub Canvas. Ustawienia i sesje zapisujemy w JSON. Wersje zależności przypinamy.
 - Eksport JPEG działa przez transformacje DCT w libjpeg-turbo / jpegtran uruchamianym przez `exec.CommandContext` bez powłoki. Dekodowanie służy do podglądu. Finalny JPEG zachowuje kwantyzację i DCT zachowanego obszaru, bez skalowania i rekompresji. Aplikacja działa offline i bez telemetrii.
 - Go oblicza kadr na podstawie rzeczywistego próbkowania i siatki iMCU surowego JPEG. Weryfikujemy zachowanie częściowych bloków przy krawędziach. Proporcje zapisujemy jako liczby całkowite. Niewykonalna dokładna proporcja wymaga pokazania odstępstwa i zgody. Podgląd mapuje wynik dla EXIF 1–8, także orientacji lustrzanych.
-- Zwykły tryb zachowuje obsługiwane metadane i preferuje zachowanie EXIF Orientation. Pola wymiarów i osadzone miniatury aktualizujemy lub usuwamy, gdy stały się nieaktualne. Tryb prywatny usuwa APP i COM z wyjątkiem osadzonego ICC oraz dane po EOI. Uwzględnia orientację bez rekompresji, a zmianę kadru pozostawia do zatwierdzenia. Użytkownik widzi ostrzeżenie o utracie dodatkowych warstw.
+- Zwykły tryb zachowuje obsługiwane metadane i preferuje zachowanie EXIF Orientation. Pola wymiarów i osadzone miniatury aktualizujemy lub usuwamy, gdy stały się nieaktualne. Tryb prywatny usuwa dodatkowe dane po EOI i metadane źródłowe poza ICC. Zachowuje techniczne oznaczenie kolorów z kodera, w tym neutralny JFIF dla zgodności z importerami. Uwzględnia orientację bez rekompresji, a zmianę kadru pozostawia do zatwierdzenia. Użytkownik widzi ostrzeżenie o utracie dodatkowych warstw.
 - Oryginały otwieramy tylko do odczytu. Wynik zapisujemy do pliku tymczasowego w katalogu docelowym, sprawdzamy poprawność JPEG, wymiary i metadane, a potem publikujemy pod oryginalną nazwą bez nieautoryzowanego nadpisania. Sprawdzamy kolizje, aliasy i symlinki.
 
 ## Kryteria akceptacji P0

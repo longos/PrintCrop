@@ -203,9 +203,9 @@ func TestPrivateExport(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				icc := profileMarker()
+				icc := append([]byte("\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"), profileMarker()...)
 				if !bytes.HasPrefix(out[2:], icc) {
-					t.Fatal("missing or changed profile")
+					t.Fatal("missing neutral JFIF or original ICC profile")
 				}
 				rest := out[2+len(icc):]
 				if bytes.Index(rest, []byte{255, 217}) != len(rest)-2 {

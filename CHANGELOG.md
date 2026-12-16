@@ -52,3 +52,8 @@
 - GitHub Actions buduje i sprawdza pakiet macOS ARM64. Wydanie zawiera ZIP i plik `SHA256SUMS`.
 - Poprawiono sprawdzanie architektury aplikacji i jpegtran w Xcode 16.4.
 - Ponowne lokalne pakowanie może zastąpić pliki licencji tylko do odczytu.
+
+## 0.1.8 — zgodność JPEG i publikacja macOS
+
+- W trybie prywatnym zachowujemy techniczne oznaczenie kolorów z kodera, w tym neutralny JFIF, by poprawić zgodność JPEG z importerami.
+- Skrypt publikacji pobiera identyfikator wersji roboczej z odpowiedzi GitHuba i weryfikuje sumy przesłanych plików przed publikacją.

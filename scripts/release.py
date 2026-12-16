@@ -130,34 +130,40 @@ def publish(directory, platforms=None):
     if local != sha:
         raise SystemExit("Release checkout must match the tested commit")
     tag = f"v{number}"
-    lookup = f'.[] | select(.tag_name == "{tag}") | [.id,.draft,.target_commitish] | @tsv'
-
-    def existing():
-        result = gh("api", "--paginate", f"repos/{repo}/releases?per_page=100", "--jq", lookup)
-        return result.split("\t") if result else None
-
-    release = existing()
-    if release is not None and release[1] == "false":
+    releases = f"repos/{repo}/releases"
+    pages = json.loads(gh("api", "--paginate", "--slurp", f"{releases}?per_page=100"))
+    matches = [item for page in pages for item in page if item["tag_name"] == tag]
+    if len(matches) > 1:
+        raise SystemExit(f"GitHub returned multiple releases for {tag}")
+    release = matches[0] if matches else None
+    if release is not None and release["draft"] is False:
         verify_tag(repo, tag, sha, required=True)
         print(f"{tag} is already published")
         return
+    if release is not None and release["target_commitish"] != sha:
+        raise SystemExit(f"{tag} draft targets {release['target_commitish']}, expected {sha}")
     verify_tag(repo, tag, sha)
     assets = assets_for(directory, number, platforms)
     notes = directory / "release-notes.md"
     notes.write_text(notes_for(number), encoding="utf-8")
     if release is None:
-        gh("release", "create", tag, "--repo", repo, "--target", sha, "--draft", "--title",
-           f"PrintCrop {number}", "--notes-file", notes)
-        release = existing()
-    if release is None or release[1:] != ["true", sha]:
-        raise SystemExit(f"{tag} release draft belongs to a different commit")
+        # The creation response identifies the draft before it appears in the list.
+        release = json.loads(gh(
+            "api", "--method", "POST", releases, "-f", f"tag_name={tag}",
+            "-f", f"target_commitish={sha}", "-F", "draft=true", "-f", f"name=PrintCrop {number}",
+            "-F", f"body=@{notes}",
+        ))
+    if (release.get("tag_name") != tag or release.get("draft") is not True
+            or release.get("target_commitish") != sha or type(release.get("id")) is not int):
+        raise SystemExit(f"GitHub did not return a valid {tag} draft for {sha}")
+    draft = f"{releases}/{release['id']}"
     gh("release", "upload", tag, *assets, "--repo", repo, "--clobber")
-    remote = json.loads(gh("api", f"repos/{repo}/releases/{release[0]}/assets?per_page=100"))
+    remote = json.loads(gh("api", f"{draft}/assets?per_page=100"))
     expected = {p.name: "sha256:" + digest(p) for p in assets}
     if {asset["name"]: asset.get("digest") for asset in remote if asset["state"] == "uploaded"} != expected:
         raise SystemExit("Uploaded asset digests do not match the tested artifacts")
     verify_tag(repo, tag, sha)
-    gh("release", "edit", tag, "--repo", repo, "--draft=false", "--notes-file", notes)
+    gh("api", "--method", "PATCH", draft, "-F", "draft=false", "-F", f"body=@{notes}")
 
 
 if __name__ == "__main__":
