@@ -14,7 +14,7 @@ env:
 
 jobs:
   version:
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     outputs:
       number: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
@@ -34,10 +34,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: windows-2025
-            target: windows-amd64
-          - runner: ubuntu-24.04
-            target: linux-amd64
           - runner: macos-15
             target: macos-arm64
     runs-on: ${{ matrix.runner }}
@@ -113,10 +109,10 @@ jobs:
           retention-days: 7
 
   release:
-    name: Publish verified packages
+    name: Publish verified macOS package
     needs: [version, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.version.outputs.release == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     timeout-minutes: 15
     permissions:
       contents: write
@@ -131,9 +127,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: printcrop-*
-          merge-multiple: true
+          name: printcrop-macos-arm64
           path: release-assets
-      - run: python3 scripts/release.py publish release-assets
+      - run: python3 scripts/release.py publish release-assets macos-arm64
         env:
           GH_TOKEN: ${{ github.token }}

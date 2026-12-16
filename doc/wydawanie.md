@@ -12,7 +12,7 @@ Przenieś cały rozpakowany pakiet z sąsiadującym silnikiem i licencjami. Bina
 
 ## Kontrole
 
-Na PR-ach do `master` i pushach na `master` GitHub Actions buduje trzy natywne warianty. Każdy wykonuje gofmt, testy, vet, build, typecheck oraz testy i build Vite. Dane JPEG w testach są syntetyczne. Testy integracyjne używają `cjpeg` i niezależnego czytnika C do sprawdzenia DCT, kwantyzacji i zachowania oryginałów. Instrukcja nie wymaga udostępniania zdjęć użytkownika.
+Na PR-ach do `master` i pushach na `master` GitHub Actions tymczasowo buduje i testuje wyłącznie macOS ARM64. Macierz Windows i Linux jest wstrzymana. Budowanie obejmuje gofmt, testy i vet Go oraz typecheck, testy i build frontendu. Testy integracyjne używają syntetycznych zdjęć, `cjpeg` i niezależnego czytnika C do sprawdzenia DCT, kwantyzacji i zachowania oryginałów.
 
 CI kontroluje architekturę, zależności natywne oraz pliki licencyjne. Następnie rozpakowuje dokładnie ten artefakt, który trafi do wydania, uruchamia z niego `jpegtran` bez katalogów narzędzi w PATH i startuje aplikację w trybie `--smoke-test`. Aplikacja kadruje syntetyczny JPEG i zamyka się po zamontowaniu Svelte i wywołaniu mostu Wails z natywnego WebView. Linux uruchamia ten test w Xvfb. Próba nie zastępuje testu skrótów, dialogów i importu w normalnej sesji użytkownika.
 
@@ -31,9 +31,11 @@ Na Windows uruchom polecenia z dostępnym GCC UCRT64 i Pythona dla Windows. Na L
 
 ## Nowa wersja
 
+Automatyczne wydania obejmują obecnie tylko macOS ARM64.
+
 1. Zmień [VERSION](../VERSION) na wyższe `major.minor.patch`. Ten plik jest źródłem numeru dla tagu, archiwów i pakietu macOS. Wewnętrzny numer kompilacji macOS zwiększa pierwszy człon o jeden zgodnie z wymaganiem dodatniego członu. Dodaj dokładnie jedną sekcję `## X.Y.Z — tytuł` w [CHANGELOG.md](../CHANGELOG.md).
-2. Po pushu na `master` wszystkie trzy warianty muszą przejść. Zwykła zmiana bez podbicia wersji buduje artefakty CI. Pierwsze dodanie VERSION z numerem widocznym już w historycznym README nie uruchamia wydania.
-3. Zadanie publikujące przygotowuje treść z odpowiedniej sekcji CHANGELOG, listę `SHA256SUMS` i wersję roboczą wydania. Publikuje ją po wgraniu trzech archiwów i sprawdzeniu kompletu plików. Tag `vX.Y.Z` odnosi się do SHA przebadanego przez macierz. Tylko ten job ma `contents: write`.
+2. Push na `master` musi przejść budowanie i próbę uruchomienia macOS. Przy zwykłej zmianie bez podbicia wersji ZIP trafia do artefaktów CI. Pierwsze dodanie VERSION z numerem widocznym już w historycznym README nie uruchamia wydania.
+3. Zadanie publikujące tworzy wersję roboczą z opisem z CHANGELOG. Publikuje ją po wgraniu ZIP macOS i pliku `SHA256SUMS` oraz po sprawdzeniu ich sum na GitHubie. Tag `vX.Y.Z` odnosi się do testowanego SHA. Tylko zadanie publikujące ma `contents: write`.
 4. Ponowienie tego samego przebiegu pomija istniejące publiczne wydanie albo wznawia wersję roboczą przy tym samym SHA. Konflikt tagu lub wersji roboczej z innym SHA kończy się błędem. W razie niepowodzenia testów ponów przebieg, który wprowadza wersję, albo podbij wersję przy kolejnym wydaniu.
 
-Zadanie publikujące sprawdza przed wywołaniem API GitHuba, czy [NOTICE](../NOTICE) zawiera zatwierdzony wpis wyjątku LGPL dla pakietu Linux. Wydanie nadal wymaga podbicia wersji i przejścia całej macierzy.
+Po przywróceniu pozostałych systemów należy rozszerzyć zarówno pobieranie artefaktów, jak i listę platform przekazywaną do skryptu publikacji. Skrypt wymaga wpisu wyjątku LGPL w [NOTICE](../NOTICE), jeśli wydanie obejmuje pakiet Linux.

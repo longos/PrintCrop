@@ -36,19 +36,31 @@ Orientację odtwarzamy z EXIF przez bezstratne obroty lub odbicia współczynnik
 
 Profil ICC kopiujemy bajt po bajcie, także gdy jest podzielony na kilka segmentów. Jeśli brakuje części profilu lub nagłówek nie przechodzi kontroli, eksport danego pliku kończy się błędem. Zdjęciom bez ICC nie przypisujemy profilu. Aplikacja nie konwertuje kolorów do sRGB. Przy odbitkach P3 warto potwierdzić, że laboratorium uwzględnia osadzone profile ICC, i zamówić odbitkę próbną.
 
-## Budowanie i testy
+## Budowanie z kodu źródłowego
 
-Sprawdzone środowisko to macOS 27.2.1 ARM64, Command Line Tools, Go 1.27.5, Node 26.15.0, npm 11.21.3, pkg-config i libjpeg-turbo 3.2.1 z nagłówkami, cjpeg i jpegtran. Projekt przypina Wails 3.0.0, Svelte 5.61.1 i TypeScript 5.9.3. Pierwsze pobranie modułów Go i npm wymaga sieci. Aplikacja nie pobiera zależności podczas działania.
+### macOS (Apple Silicon)
+
+Potrzebujesz Xcode Command Line Tools (`xcode-select --install`), Go w wersji z [go.mod](go.mod), Node.js w wersji z [.node-version](.node-version) wraz z npm, Pythona 3.12+ oraz `pkg-config` i libjpeg-turbo 3.2.1 z `jpegtran` i `cjpeg`. W Homebrew pakiet libjpeg-turbo nazywa się `jpeg-turbo`. Polecenie `pkg-config --modversion libjpeg` powinno zwrócić `3.2.1`.
+
+Po sklonowaniu repozytorium wykonaj w jego głównym katalogu:
 
 ```sh
 npm ci --prefix frontend
+make app
+open bin/PrintCrop.app
+```
+
+`make app` sprawdza typy i testy frontendu, buduje interfejs i tworzy `bin/PrintCrop.app` z silnikiem JPEG i licencjami. Pierwsze pobranie modułów Go i npm wymaga sieci.
+
+Opcjonalne kontrole dla deweloperów:
+
+```sh
 make check
 make integration
 go test -race -tags integration ./...
-make app
 ```
 
-`make app` na macOS sprawdza typy, testuje i buduje frontend, uruchamia vet wariantu desktopowego i tworzy `bin/PrintCrop.app`. W repozytorium jest gotowa ikona. Opcjonalne `make icon` odtwarza ją przy użyciu iconutil. Wersja pakietu nie wymaga ręcznej edycji Info.plist. Budowanie pozostałych pakietów i próbę uruchomienia opisuje [instrukcja wydawania](doc/wydawanie.md).
+Tworzenie archiwum ZIP i próbę uruchomienia opisuje [instrukcja wydawania](doc/wydawanie.md). Polecenie `make icon` odtwarza dołączoną ikonę.
 
 Opcjonalne `make build` tworzy narzędzie terminalowe `bin/tools/printcrop`. Wymaga ono jpegtran w PATH i nazwy pliku, np. `bin/tools/printcrop -- "Zdjęcia/Łódź 01.jpg"`. Podanie `-out Odbitki` przed `--` włącza zapis do istniejącego katalogu.
 

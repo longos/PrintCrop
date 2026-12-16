@@ -44,6 +44,42 @@ class ReleaseTests(unittest.TestCase):
                         release.plan()
                     self.assertEqual(outputs.read_text(), f"version=1.2.3\nrelease={expected}\n")
 
+    def test_macos_only_release_publishes_one_archive_and_checksum(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            archive = directory / "PrintCrop-1.2.3-macos-arm64.zip"
+            archive.write_bytes(b"macOS package")
+            assets = release.assets_for(directory, "1.2.3", ["macos-arm64"])
+            self.assertEqual(assets, [archive, directory / "SHA256SUMS"])
+            extra = directory / "PrintCrop-1.2.3-windows-amd64.zip"
+            extra.touch()
+            with self.assertRaisesRegex(SystemExit, "Expected exactly"):
+                release.assets_for(directory, "1.2.3", ["macos-arm64"])
+            extra.unlink()
+
+            event = directory / "event"
+            event.write_text('{"before":"old"}')
+            digests = json.dumps([
+                {"name": file.name, "state": "uploaded", "digest": "sha256:" + release.digest(file)}
+                for file in assets
+            ])
+            with (
+                patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/master",
+                           GITHUB_EVENT_PATH=str(event), GITHUB_REPOSITORY="user/example", GITHUB_SHA="tested"),
+                patch.object(release, "version", return_value="1.2.3"),
+                patch.object(release, "ROOT", directory),
+                patch.object(release, "previous_version", return_value="1.2.2"),
+                patch.object(release, "notes_for", return_value="release details"),
+                patch.object(release, "gh", side_effect=["", "[]", "", "42\ttrue\ttested", "", digests, "[]", ""]) as gh,
+                patch.object(release.subprocess, "check_output", return_value="tested"),
+            ):
+                release.publish(directory, ["macos-arm64"])
+                uploads = [c.args for c in gh.call_args_list if c.args[:2] == ("release", "upload")]
+                self.assertEqual(len(uploads), 1)
+                self.assertEqual(uploads[0][3:5], tuple(assets))
+                self.assertEqual(gh.call_args.args[:2], ("release", "edit"))
+                self.assertIn("--draft=false", gh.call_args.args)
+
     def test_repeated_push_cannot_overwrite_a_published_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

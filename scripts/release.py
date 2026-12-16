@@ -71,11 +71,15 @@ def digest(path):
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def assets_for(directory, number):
-    expected = [f"PrintCrop-{number}-{label}.{suffix}" for label, _, suffix in PLATFORMS.values()]
+def assets_for(directory, number, platforms=None):
+    formats = {label: suffix for label, _, suffix in PLATFORMS.values()}
+    selected = set(formats if platforms is None else platforms)
+    if not selected or not selected <= formats.keys():
+        raise SystemExit("Expected supported release platforms")
+    expected = {f"PrintCrop-{number}-{label}.{formats[label]}" for label in selected}
     archives = [directory / name for name in sorted(expected)]
-    if {p.name for p in directory.iterdir() if p.suffix in {".zip", ".gz"}} != set(expected):
-        raise SystemExit("Expected exactly the three platform archives for this version")
+    if {p.name for p in directory.iterdir() if p.suffix in {".zip", ".gz"}} != expected:
+        raise SystemExit(f"Expected exactly these release archives: {', '.join(sorted(expected))}")
     if any(not archive.is_file() or archive.stat().st_size == 0 for archive in archives):
         raise SystemExit("Release package is missing or empty")
     sums = directory / "SHA256SUMS"
@@ -106,15 +110,16 @@ def verify_tag(repo, tag, sha, *, required=False):
     raise SystemExit(f"{tag} does not point to the tested commit")
 
 
-def publish(directory):
+def publish(directory, platforms=None):
     if os.environ.get("GITHUB_EVENT_NAME") != "push" or os.environ.get("GITHUB_REF") != "refs/heads/master":
         raise SystemExit("Releases require a push to master")
-    notice = ROOT / "NOTICE"
-    if not notice.is_file() or not any(
-        line.startswith(LINUX_NOTICE_PREFIX) and line[len(LINUX_NOTICE_PREFIX):].strip()
-        for line in notice.read_text(encoding="utf-8").splitlines()
-    ):
-        raise SystemExit("The Linux shared-library permission must be approved and recorded in NOTICE before release")
+    if platforms is None or "linux-amd64" in platforms:
+        notice = ROOT / "NOTICE"
+        if not notice.is_file() or not any(
+            line.startswith(LINUX_NOTICE_PREFIX) and line[len(LINUX_NOTICE_PREFIX):].strip()
+            for line in notice.read_text(encoding="utf-8").splitlines()
+        ):
+            raise SystemExit("The Linux shared-library permission must be approved and recorded in NOTICE before release")
     number = version()
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
         previous = previous_version(json.load(event)["before"])
@@ -137,7 +142,7 @@ def publish(directory):
         print(f"{tag} is already published")
         return
     verify_tag(repo, tag, sha)
-    assets = assets_for(directory, number)
+    assets = assets_for(directory, number, platforms)
     notes = directory / "release-notes.md"
     notes.write_text(notes_for(number), encoding="utf-8")
     if release is None:
@@ -158,7 +163,7 @@ def publish(directory):
 if __name__ == "__main__":
     if sys.argv[1:] == ["plan"]:
         plan()
-    elif len(sys.argv) == 3 and sys.argv[1] == "publish":
-        publish(Path(sys.argv[2]).resolve())
+    elif len(sys.argv) >= 3 and sys.argv[1] == "publish":
+        publish(Path(sys.argv[2]).resolve(), sys.argv[3:] or None)
     else:
-        raise SystemExit("Usage: release.py plan | publish DIRECTORY")
+        raise SystemExit("Usage: release.py plan | publish DIRECTORY [PLATFORM ...]")
