@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,6 +48,31 @@ func fixture(t *testing.T, sampling string, progressive bool) []byte {
 		args = append(args, "-progressive")
 	}
 	return run(t, ppm, "cjpeg", args...)
+}
+
+func buildDCTOracle(t *testing.T) string {
+	t.Helper()
+	name := "check-dct"
+	compiler := "cc"
+	var targetFlags []string
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+		compiler = "gcc"
+		targetFlags = append(targetFlags, "-municode")
+	}
+	oracle := filepath.Join(t.TempDir(), name)
+	flags := []string{"-Wall", "-Werror", "../../testdata/check-dct.c", "-o", oracle}
+	flags = append(flags, targetFlags...)
+	if root := os.Getenv("PRINTCROP_JPEG"); root != "" {
+		flags = append(flags, "-I"+filepath.Join(root, "include"), filepath.Join(root, "lib", "libjpeg.a"))
+		if runtime.GOOS == "linux" {
+			flags = append(flags, "-lm")
+		}
+	} else {
+		flags = append(flags, strings.Fields(string(run(t, nil, "pkg-config", "--cflags", "--libs", "libjpeg")))...)
+	}
+	run(t, nil, compiler, flags...)
+	return oracle
 }
 
 // Minimal synthetic ICC container for marker transport tests.
@@ -86,9 +112,7 @@ func TestLossless(t *testing.T) {
 	if err != nil || !bytes.HasPrefix(version, []byte("libjpeg-turbo version 3.2.1 ")) {
 		t.Fatal(string(version), err)
 	}
-	oracle := filepath.Join(t.TempDir(), "check-dct")
-	flags := strings.Fields(string(run(t, nil, "pkg-config", "--cflags", "--libs", "libjpeg")))
-	run(t, nil, "cc", append([]string{"-Wall", "-Werror", "../../testdata/check-dct.c", "-o", oracle}, flags...)...)
+	oracle := buildDCTOracle(t)
 	for sample, mcu := range map[string]image.Point{"1x1": image.Pt(8, 8), "2x1": image.Pt(16, 8), "2x2": image.Pt(16, 16), "gray": image.Pt(8, 8)} {
 		for _, prog := range []bool{false, true} {
 			base := fixture(t, sample, prog)
@@ -153,9 +177,7 @@ func TestPrivateExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oracle := filepath.Join(t.TempDir(), "check-dct")
-	flags := strings.Fields(string(run(t, nil, "pkg-config", "--cflags", "--libs", "libjpeg")))
-	run(t, nil, "cc", append([]string{"-Wall", "-Werror", "../../testdata/check-dct.c", "-o", oracle}, flags...)...)
+	oracle := buildDCTOracle(t)
 	opts := jpeg.Options{StripMetadata: true}
 	inverse := [9][]string{2: {"-flip", "horizontal"}, 3: {"-rotate", "180"}, 4: {"-flip", "vertical"}, 5: {"-transpose"}, 6: {"-rotate", "270"}, 7: {"-transverse"}, 8: {"-rotate", "90"}}
 	for _, sampling := range []string{"2x1", "2x2", "gray"} {

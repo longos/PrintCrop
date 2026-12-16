@@ -4,9 +4,28 @@
 #include <string.h>
 #include <jpeglib.h>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <wchar.h>
+typedef wchar_t path_char;
+#define ENTRY wmain
+#define DASH L"-"
+#define PATH_COMPARE wcscmp
+#define OPEN_BINARY(path) _wfopen(path, L"rb")
+#define TO_INT _wtoi
+#else
+typedef char path_char;
+#define ENTRY main
+#define DASH "-"
+#define PATH_COMPARE strcmp
+#define OPEN_BINARY(path) fopen(path, "rb")
+#define TO_INT atoi
+#endif
+
 static jvirt_barray_ptr *read_blocks(struct jpeg_decompress_struct *img,
-                                    const char *path) {
-    FILE *file = strcmp(path, "-") == 0 ? stdin : fopen(path, "rb");
+                                    const path_char *path) {
+    FILE *file = PATH_COMPARE(path, DASH) == 0 ? stdin : OPEN_BINARY(path);
     if (!file) exit(2);
     jpeg_create_decompress(img);
     jpeg_stdio_src(img, file);
@@ -16,8 +35,11 @@ static jvirt_barray_ptr *read_blocks(struct jpeg_decompress_struct *img,
     return blocks;
 }
 
-int main(int argc, char **argv) {
+int ENTRY(int argc, path_char **argv) {
     if (argc != 5) return 2;
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) == -1) return 2;
+#endif
     struct jpeg_decompress_struct a, b;
     struct jpeg_error_mgr ae, be;
     a.err = jpeg_std_error(&ae);
@@ -32,8 +54,8 @@ int main(int argc, char **argv) {
             s->v_samp_factor != d->v_samp_factor ||
             memcmp(s->quant_table->quantval, d->quant_table->quantval,
                    sizeof(s->quant_table->quantval))) return 4;
-        JDIMENSION x = atoi(argv[3]) * s->h_samp_factor / (8 * a.max_h_samp_factor);
-        JDIMENSION y = atoi(argv[4]) * s->v_samp_factor / (8 * a.max_v_samp_factor);
+        JDIMENSION x = TO_INT(argv[3]) * s->h_samp_factor / (8 * a.max_h_samp_factor);
+        JDIMENSION y = TO_INT(argv[4]) * s->v_samp_factor / (8 * a.max_v_samp_factor);
         if (x + d->width_in_blocks > s->width_in_blocks ||
             y + d->height_in_blocks > s->height_in_blocks) return 5;
         for (JDIMENSION j = 0; j < d->height_in_blocks; j++) {

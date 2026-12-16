@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -27,6 +28,8 @@ type Desktop struct {
 	next        int
 	preview     *app.Preview
 	batch       app.Batch
+	smokeReady  chan struct{}
+	smokeOnce   sync.Once
 }
 
 func (d *Desktop) Open(folder bool) (int, error) {
@@ -143,20 +146,52 @@ func (d *Desktop) Export(ids []int, selected, strip bool) error {
 func (d *Desktop) Progress() app.Progress { return d.batch.Progress() }
 func (d *Desktop) Cancel()                { d.batch.Cancel() }
 
+// SmokeReady confirms the packaged frontend mounted in the native WebView.
+func (d *Desktop) SmokeReady() {
+	if d.smokeReady != nil {
+		d.smokeOnce.Do(func() { close(d.smokeReady) })
+	}
+}
+
 func main() {
 	exe, err := os.Executable()
 	if err != nil {
 		log.Fatal(err)
 	}
-	desktop := &Desktop{engine: filepath.Join(filepath.Dir(exe), "jpegtran"), preview: app.NewPreview()}
+	engine := "jpegtran"
+	if runtime.GOOS == "windows" {
+		engine += ".exe"
+	}
+	desktop := &Desktop{engine: filepath.Join(filepath.Dir(exe), engine), preview: app.NewPreview()}
+	url := "/"
+	if len(os.Args) == 2 && os.Args[1] == "--smoke-test" {
+		if err := smokeJPEG(desktop.engine); err != nil {
+			log.Fatal(err)
+		}
+		desktop.smokeReady = make(chan struct{})
+		url += "?printcrop-smoke=1"
+	}
 	a := application.New(application.Options{
 		Name: "PrintCrop", Services: []application.Service{application.NewService(desktop)},
 		Assets: application.AssetOptions{Handler: application.BundledAssetFileServer(assets), DisableLogging: true},
 		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
-	a.Window.NewWithOptions(application.WebviewWindowOptions{Title: "PrintCrop", Width: 1240, Height: 820, MinWidth: 960, MinHeight: 650, URL: "/"})
+	a.Window.NewWithOptions(application.WebviewWindowOptions{Title: "PrintCrop", Width: 1240, Height: 820, MinWidth: 960, MinHeight: 650, URL: url})
+	if desktop.smokeReady != nil {
+		go func() {
+			<-desktop.smokeReady
+			a.Quit()
+		}()
+	}
 	if err := a.Run(); err != nil {
 		log.Fatal(err)
 	}
 	desktop.batch.Cancel()
+	if desktop.smokeReady != nil {
+		select {
+		case <-desktop.smokeReady:
+		default:
+			log.Fatal("WebView exited before mounting PrintCrop")
+		}
+	}
 }

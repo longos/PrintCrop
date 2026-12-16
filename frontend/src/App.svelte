@@ -98,6 +98,7 @@
   if(picked)ask('Wyeksportować zaznaczone zdjęcia ('+selected.length+'), także bez zatwierdzenia kadru?',save)
   else save()
  }
+ const mac=/Mac/.test(navigator.platform)
  function key(e:KeyboardEvent){
   const el=e.target as HTMLElement
   if(e.key==='Escape'){
@@ -107,8 +108,8 @@
    else {mode='grid';go(index)}
    return
   }
-  if(locked||e.altKey||e.ctrlKey)return
-  const k=shortcut(e.key,e.metaKey,el.tagName,el.isContentEditable)
+  if(locked||e.altKey||(mac?e.ctrlKey:e.metaKey))return
+  const k=shortcut(e.key,mac?e.metaKey:e.ctrlKey,el.tagName,el.isContentEditable)
   if(k==='open'){e.preventDefault();open(false);return}
   if(!p)return
   const commands:Record<string,()=>void>={a:()=>go(index-1),d:()=>p.Error?go(index+1):mark('skipped'),
@@ -122,7 +123,7 @@
 <svelte:window on:keydown={key}/>
 <header>
  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 1v19h19M1 6h19v19"/><path d="M10 16l6-6"/></svg>PrintCrop</div>
- <button disabled={locked} on:click={()=>open(false)}>＋ Pliki <kbd>⌘O</kbd></button>
+ <button disabled={locked} on:click={()=>open(false)}>＋ Pliki <kbd>{mac?'⌘O':'Ctrl+O'}</kbd></button>
  <button disabled={locked} on:click={()=>open(true)}>Otwórz folder</button>
  {#if p}
  <div class="switch">
