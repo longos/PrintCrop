@@ -46,3 +46,9 @@
 
 - Eksport MPF kadruje zdjęcie i mapę Ultra HDR we współczynnikach DCT, gdy granice kadru dokładnie odpowiadają siatce mapy.
 - Eksport aktualizuje długości i przesunięcie obrazu pomocniczego w MPF oraz długość mapy w XMP. Niespójne indeksy i nieobsługiwane warianty zgłaszają błędy.
+
+## 0.1.7 — wydanie dla macOS ARM64
+
+- GitHub Actions buduje i sprawdza pakiet macOS ARM64. Wydanie zawiera ZIP i plik `SHA256SUMS`.
+- Poprawiono sprawdzanie architektury aplikacji i jpegtran w Xcode 16.4.
+- Ponowne lokalne pakowanie może zastąpić pliki licencji tylko do odczytu.
