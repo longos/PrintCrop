@@ -15,7 +15,7 @@ cp -f -L "$prefix/lib/libjpeg.8.dylib" "$base/lib/libjpeg.8.dylib"
 python3 scripts/licenses.py "$licenses" "$prefix/share/doc/libjpeg-turbo"
 for path in "$base/MacOS/PrintCrop" "$base/MacOS/jpegtran" "$base/lib/libjpeg.8.dylib"
 do
- lipo -verify_arch arm64 "$path"
+ lipo "$path" -verify_arch arm64
  otool -L "$path"
 done
 env -i PATH=/usr/bin:/bin "$base/MacOS/jpegtran" -version

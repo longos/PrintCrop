@@ -64,7 +64,7 @@ def verify_native(app, jpegtran, goos, arch):
     for binary in (app, jpegtran):
         print(f"Checking {binary.name}", flush=True)
         if goos == "darwin":
-            run("lipo", "-verify_arch", arch, binary)
+            run("lipo", binary, "-verify_arch", arch)
             deps = output("otool", "-L", binary).splitlines()[1:]
             if any(not line.strip().startswith(("/usr/lib/", "/System/Library/")) for line in deps):
                 raise SystemExit(f"Non-system dylib dependency in {binary}: {deps}")
