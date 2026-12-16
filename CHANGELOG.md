@@ -1,0 +1,46 @@
+# Historia zmian
+
+## W przygotowaniu
+
+- Dodano obliczanie dokładnego kadru odbitki w Go, inspekcję JPEG i obsługę orientacji EXIF 1–8.
+- Dodano lokalne CLI do sprawdzania geometrii i bezstratnego eksportu jednego pliku bez nadpisywania.
+- Dodano testy integracyjne DCT, kwantyzacji, segmentów metadanych i nienaruszalności źródła.
+
+## 0.1.0 — MVP lokalne, 2026-12-15
+
+- Dodano uruchamiany z Findera pakiet ARM64 PrintCrop.app z dołączonym jpegtran i libjpeg.
+- Dodano polski interfejs, import folderu i wielu plików, sortowanie naturalne, siatkę, edycję i podgląd rzeczywistego kadru.
+- Dodano zatwierdzanie, pomijanie, skróty klawiaturowe, zbiorczy eksport, postęp, anulowanie i raport.
+- Dodano kontrolę SHA-256 przy ponownym odczycie, usuwanie typowych miniatur oraz aktualizację standardowych wymiarów EXIF i XMP.
+- Przeniesiono pomocnicze CLI do bin/tools, by uniknąć pomyłki przy uruchamianiu.
+
+## 0.1.1 — poprawka importu JPEG
+
+- Obsłużono EXIF Orientation typu LONG z wartością 0 jako brak wskazanego obrotu oraz odczyt 8-bitowego SOF1 z jpegtran.
+- Dodano podpowiedź do pola zaznaczania oraz polskie komunikaty dla ograniczeń eksportu JPEG.
+
+## 0.1.2 — kopie bez metadanych
+
+- Dodano przełącznik „Usuń metadane” dla podglądu, eksportu gotowych i zaznaczonych zdjęć. W raporcie widać użyty tryb.
+- Dodano bezstratne odtwarzanie orientacji EXIF, propozycję dopasowania kadru oraz sprawdzanie braku dodatkowych markerów i danych po końcu obrazu.
+- Tryb usuwa również profil ICC i dodatkowe obrazy HDR. Oryginały pozostają bez zmian.
+
+## 0.1.3 — ochrona prywatności z zachowaniem ICC
+
+- Zmieniono nazwę przełącznika na „Usuń dane prywatne”. Oba rodzaje eksportu zachowują oryginalny profil ICC. Nadal usuwamy EXIF, GPS, IPTC, XMP, komentarze, miniatury i dodatkowe obrazy.
+- Dodano kontrolę kompletności wieloczęściowych profili ICC i testy odrzucania niepowiązanych segmentów APP2.
+
+## 0.1.4 — rozszerzony XMP i miniatury Photoshop
+
+- Eksport z metadanymi sprawdza kompletność rozszerzonego XMP i aktualizuje odsyłacz po zmianie wymiarów.
+- Eksport usuwa nieaktualne miniatury Photoshop 4 i 5, zachowując pozostałe zasoby APP13, w tym IPTC.
+
+## 0.1.5 — metadane Samsung SEF
+
+- Eksport zachowuje zweryfikowane metadane Samsung SEF 107, sprawdzając przesunięcia i kompletność rekordów po kadrowaniu.
+- JPEG Motion Photo z dołączonymi danymi zgłasza osobny błąd w trybie zachowania metadanych. Przełącznik „Usuń dane prywatne” pozwala świadomie wyeksportować samo zdjęcie z osadzonym ICC.
+
+## 0.1.6 — bezstratne kadrowanie map Ultra HDR
+
+- Eksport MPF kadruje zdjęcie i mapę Ultra HDR we współczynnikach DCT, gdy granice kadru dokładnie odpowiadają siatce mapy.
+- Eksport aktualizuje długości i przesunięcie obrazu pomocniczego w MPF oraz długość mapy w XMP. Niespójne indeksy i nieobsługiwane warianty zgłaszają błędy.
