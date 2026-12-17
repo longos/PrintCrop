@@ -4,11 +4,11 @@ Aplikacja desktopowa do ręcznego kadrowania serii JPEG do odbitek. Działa loka
 
 Pierwotnym autorem PrintCrop jest **Tomasz Drzymała**. Informacja o autorstwie i wyjątek LGPL dla pakietu Linux znajdują się w [NOTICE](NOTICE).
 
-[Budowanie i wydawanie](doc/wydawanie.md) · [Licencje i autorstwo](doc/licencje.md) · [Stack technologiczny](doc/stack-technologiczny.md)
+[Budowanie lokalne](doc/wydawanie.md) · [Licencje i autorstwo](doc/licencje.md) · [Stack technologiczny](doc/stack-technologiczny.md)
 
 ## Uruchomienie
 
-Rozpakuj archiwum dla swojego systemu i uruchom **PrintCrop.exe** na Windows, **PrintCrop** na Linuksie lub **PrintCrop.app** na macOS. Przenoś cały pakiet wraz z dołączonym silnikiem JPEG i licencjami. Wymagania systemowego WebView podaje [instrukcja wydawania](doc/wydawanie.md#pakiety).
+Zbuduj pakiet lokalnie według [instrukcji budowania](doc/wydawanie.md), a następnie uruchom **PrintCrop.exe** na Windows, **PrintCrop** na Linuksie lub **PrintCrop.app** na macOS. Przenoś cały pakiet wraz z dołączonym silnikiem JPEG i licencjami. Wymagania systemowego WebView podaje [instrukcja budowania](doc/wydawanie.md#pakiety).
 
 1. Kliknij **Otwórz folder** albo wybierz wiele zdjęć przez **Ctrl+O** lub **⌘O** na macOS. Import obejmuje pliki JPG i JPEG bez podfolderów. Nowy import zastępuje bieżącą serię po potwierdzeniu.
 2. Domyślna odbitka ma format 10 × 15 cm. Wybierz zdjęcie w siatce. Dwuklik przełącza między siatką a widokiem pojedynczym. Zmieniaj format i orientację ramki w panelu po prawej.
@@ -62,7 +62,7 @@ make integration
 go test -race -tags integration ./...
 ```
 
-Tworzenie archiwum ZIP i próbę uruchomienia opisuje [instrukcja wydawania](doc/wydawanie.md). Polecenie `make icon` odtwarza dołączoną ikonę.
+Tworzenie archiwum ZIP i próbę uruchomienia opisuje [instrukcja budowania](doc/wydawanie.md). Polecenie `make icon` odtwarza dołączoną ikonę.
 
 Opcjonalne `make build` tworzy narzędzie terminalowe `bin/tools/printcrop`. Wymaga ono jpegtran w PATH i nazwy pliku, np. `bin/tools/printcrop -- "Zdjęcia/Łódź 01.jpg"`. Podanie `-out Odbitki` przed `--` włącza zapis do istniejącego katalogu.
 

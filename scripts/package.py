@@ -135,7 +135,7 @@ def archive(root, unpacked, filename, goos, extension):
         shutil.unpack_archive(filename, unpacked)
 
 
-def ci():
+def package_local():
     goos, arch = output("go", "env", "GOOS", "GOARCH").splitlines()
     label, expected, extension = PLATFORMS[goos]
     if arch != expected:
@@ -199,9 +199,9 @@ def ci():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["ci"]:
-        ci()
+    if sys.argv[1:] in (["local"], ["ci"]):
+        package_local()
     elif len(sys.argv) == 3 and sys.argv[1] == "plist":
         app_plist(Path(sys.argv[2]))
     else:
-        raise SystemExit("Usage: package.py ci | plist PATH")
+        raise SystemExit("Usage: package.py local | plist PATH")

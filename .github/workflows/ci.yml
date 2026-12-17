@@ -1,4 +1,4 @@
-name: PrintCrop CI and release
+name: PrintCrop tests
 
 on:
   pull_request:
@@ -13,30 +13,9 @@ env:
   GOFLAGS: -mod=readonly
 
 jobs:
-  version:
+  test:
+    name: Test Go and frontend
     runs-on: macos-15
-    outputs:
-      number: ${{ steps.plan.outputs.version }}
-      release: ${{ steps.plan.outputs.release }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: python3 -m unittest discover -s scripts -p test_release.py
-      - run: python3 scripts/release.py plan
-        id: plan
-
-  build:
-    name: Build and verify ${{ matrix.target }}
-    needs: version
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            target: macos-arm64
-    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -53,82 +32,22 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
-        with:
-          msystem: UCRT64
-          path-type: inherit
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-nasm
-      - name: Enable the Windows symlink regression test
-        if: runner.os == 'Windows'
-        shell: pwsh
+      - name: Prepare pinned JPEG test tools
         run: |
-          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
-          New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name AllowDevelopmentWithoutDevLicense -PropertyType DWord -Value 1 -Force | Out-Null
-      - name: Install Linux desktop build dependencies
-        if: runner.os == 'Linux'
+          echo "GOCACHE=$GITHUB_WORKSPACE/.cache/go" >> "$GITHUB_ENV"
+          python3 scripts/jpeg-toolchain.py
+          echo "PRINTCROP_JPEG=$GITHUB_WORKSPACE/.cache/jpeg-toolchain" >> "$GITHUB_ENV"
+          echo "$GITHUB_WORKSPACE/.cache/jpeg-toolchain/bin" >> "$GITHUB_PATH"
+      - name: Check formatting and test Go
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential pkg-config cmake ninja-build nasm libgtk-4-dev libwebkitgtk-6.0-dev xvfb xauth dbus-x11
-      - name: Install, check and build frontend
+          test -z "$(gofmt -l cmd internal *.go scripts/*.go)"
+          go vet ./...
+          go test ./...
+          go vet -tags integration ./...
+          go test -tags integration -count=1 ./...
+      - name: Check types and test frontend
         working-directory: frontend
-        shell: bash
         run: |
           npm ci
           npm run typecheck
           npm test
-          npm run build
-      - name: Build pinned JPEG tools and verify Windows package
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: |
-          set -e
-          python scripts/jpeg-toolchain.py
-          python scripts/package.py ci
-      - name: Build pinned JPEG tools and verify Linux package
-        if: runner.os == 'Linux'
-        run: |
-          python3 scripts/jpeg-toolchain.py
-          xvfb-run -a dbus-run-session -- python3 scripts/package.py ci
-      - name: Build pinned JPEG tools and verify macOS package
-        if: runner.os == 'macOS'
-        run: |
-          python3 scripts/jpeg-toolchain.py
-          python3 scripts/package.py ci
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: printcrop-${{ matrix.target }}
-          path: bin/release/PrintCrop-${{ needs.version.outputs.number }}-${{ matrix.target }}.*
-          if-no-files-found: error
-          retention-days: 7
-
-  release:
-    name: Publish verified macOS package
-    needs: [version, build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.version.outputs.release == 'true'
-    runs-on: macos-15
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    concurrency:
-      group: printcrop-release-${{ needs.version.outputs.number }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: printcrop-macos-arm64
-          path: release-assets
-      - run: python3 scripts/release.py publish release-assets macos-arm64
-        env:
-          GH_TOKEN: ${{ github.token }}
