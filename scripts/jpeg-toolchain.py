@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import urllib.request
@@ -44,6 +45,8 @@ def main():
         ]
         if os.name == "nt":
             command += ["-DCMAKE_C_COMPILER=gcc", "-DCMAKE_EXE_LINKER_FLAGS=-static-libgcc"]
+        if sys.platform == "darwin":
+            command += ["-DCMAKE_OSX_DEPLOYMENT_TARGET=13.0"]
         subprocess.run(command, check=True)
         subprocess.run(["cmake", "--build", str(build), "--parallel", "2",
                         "--target", "jpegtran-static", "cjpeg-static"], check=True)

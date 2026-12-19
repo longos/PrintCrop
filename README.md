@@ -48,7 +48,7 @@ Profil ICC kopiujemy bajt po bajcie, także gdy jest podzielony na kilka segment
 
 ### macOS (Apple Silicon)
 
-Potrzebujesz Xcode Command Line Tools (`xcode-select --install`), Go w wersji z [go.mod](go.mod), Node.js w wersji z [.node-version](.node-version) wraz z npm, Pythona 3.12+ oraz `pkg-config` i libjpeg-turbo 3.2.1 z `jpegtran` i `cjpeg`. W Homebrew pakiet libjpeg-turbo nazywa się `jpeg-turbo`. Polecenie `pkg-config --modversion libjpeg` powinno zwrócić `3.2.1`.
+Potrzebujesz Xcode Command Line Tools (`xcode-select --install`), Go w wersji z [go.mod](go.mod), Node.js w wersji z [.node-version](.node-version) wraz z npm, Pythona 3.12+ oraz CMake i Ninja.
 
 Po sklonowaniu repozytorium wykonaj w jego głównym katalogu:
 
@@ -58,14 +58,14 @@ make app
 open bin/PrintCrop.app
 ```
 
-`make app` sprawdza typy i testy frontendu, buduje interfejs i tworzy `bin/PrintCrop.app` z silnikiem JPEG i licencjami. Pierwsze pobranie modułów Go i npm wymaga sieci.
+`make app` sprawdza Go i frontend, buduje statyczny `jpegtran` z przypiętych źródeł libjpeg-turbo 3.2.1 i uruchamia próbę z rozpakowanego ZIP. Gotowa aplikacja trafia do `bin/PrintCrop.app`, a ZIP do `bin/release`. Poprzedni pakiet aplikacji jest zachowywany w `.cache`. Pierwszy build wymaga sieci do pobrania zależności oraz źródeł libjpeg-turbo.
 
 Opcjonalne kontrole dla deweloperów:
 
 ```sh
 make check
 make integration
-go test -race -tags integration ./...
+PATH="$PWD/.cache/jpeg-toolchain/bin:$PATH" PRINTCROP_JPEG="$PWD/.cache/jpeg-toolchain" go test -race -tags integration ./...
 ```
 
 Tworzenie archiwum ZIP i próbę uruchomienia opisuje [instrukcja budowania](doc/wydawanie.md). Polecenie `make icon` odtwarza dołączoną ikonę.

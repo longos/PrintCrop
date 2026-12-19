@@ -16,7 +16,7 @@ Przenoś cały pakiet wraz z silnikiem JPEG i licencjami. Lokalna ścieżka budo
 
 Potrzebujesz Go z `go.mod`, Node z `.node-version` wraz z npm, Pythona 3.12+, CMake i Ninja. Doinstaluj też narzędzia dla systemu docelowego.
 
-- macOS ARM64 — Xcode Command Line Tools. Alternatywną ścieżkę `make app` z lokalnym libjpeg-turbo opisuje [README](../README.md#macos-apple-silicon).
+- macOS ARM64 — Xcode Command Line Tools. Skrót `make app`, który korzysta z tej samej ścieżki pakowania i zapisuje też `bin/PrintCrop.app`, opisuje [README](../README.md#macos-apple-silicon).
 - Windows x64 — MSYS2 UCRT64 z GCC, CMake, Ninja i NASM oraz Python dla Windows. Polecenia uruchom z dostępnym narzędziem GCC UCRT64.
 - Ubuntu x64 — `build-essential`, `pkg-config`, `nasm`, `libgtk-4-dev` i `libwebkitgtk-6.0-dev`. Ostatnie polecenie wykonaj w sesji graficznej lub z `xvfb-run -a dbus-run-session --` po instalacji Xvfb, xauth i dbus-x11.
 

@@ -50,7 +50,7 @@ Limit wejścia i wyjścia to 64 MiB, a limit obrazu to 64 mln pikseli. Transform
 
 1. Zainstaluj zależności frontendowe poleceniem `npm ci --prefix frontend`. Do budowania pakietu i testów integracyjnych potrzebny jest lokalny libjpeg-turbo 3.2.1 z nagłówkami, `pkg-config`, `cjpeg` i `jpegtran`. Pierwsze pobranie modułów Go i pakietów npm wymaga sieci.
 2. `make check` sprawdza formatowanie Go, uruchamia testy, vet i build. `make integration` uruchamia testy z tagiem `integration`. Czytnik C porównuje kwantyzację i współczynniki DCT. `go test -race -tags integration ./...` włącza detektor wyścigów.
-3. `make frontend` wykonuje typecheck, testy Node i build Vite. `make build` buduje CLI. `make app` buduje frontend, sprawdza wariant desktopowy i uruchamia `scripts/package.sh`.
+3. `make frontend` wykonuje typecheck, testy Node i build Vite. `make build` buduje CLI. `make app` buduje frontend oraz przypięte narzędzia JPEG i korzysta z lokalnej ścieżki pakowania, zapisując także `bin/PrintCrop.app`.
 4. Lokalny skrypt macOS tworzy `bin/PrintCrop.app`, dołącza jpegtran, libjpeg i licencje. GitHub Actions buduje przenośne pakiety na trzech systemach i uruchamia je po rozpakowaniu. [Instrukcja wydawania](wydawanie.md)
 
 Stan weryfikacji i otwarte przypadki zgodności JPEG są w [PLAN.md](../PLAN.md). Zakres platformy i ograniczenia dystrybucji opisuje [README](../README.md).

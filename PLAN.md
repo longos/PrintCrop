@@ -4,7 +4,7 @@
 
 PrintCrop jest aplikacją desktopową do ręcznego kadrowania serii JPEG do odbitek, przede wszystkim 10 × 15 cm. **Windows, Linux i macOS są obowiązkowe w P0.**
 
-- Ostatni lokalnie zweryfikowany pakiet to 0.1.10 na macOS ARM64. Weryfikacja pakietów i działania na Windows oraz Linux pozostaje otwarta.
+- Ostatni lokalnie zweryfikowany pakiet to 0.1.11 na macOS ARM64. Weryfikacja pakietów i działania na Windows oraz Linux pozostaje otwarta. Polecenie `make app` odtwarza lokalne pakowanie ze statycznym jpegtran 3.2.1, niezależnie od wersji libjpeg-turbo w Homebrew.
 - W ramach przygotowania dystrybucji dodano macierz GitHub Actions dla Windows x64, Ubuntu 24.04 x64 i macOS ARM64. Lokalnie zweryfikowano rozpakowany ZIP macOS z silnikiem statycznym i start Svelte w systemowym WebView. Kompilacja krzyżowa na macOS dała lokalny ZIP PrintCrop 0.1.9 dla Windows x64 z dołączonym statycznym jpegtran 3.2.1. Sprawdzono PE x64, importy DLL i licencje w rozpakowanym ZIP. Natywne budowanie i uruchomienie pakietów Windows i Linux pozostają otwarte.
 - GitHub Actions sprawdza kod na macOS ARM64. Użytkownicy budują pakiety lokalnie z kodu. Weryfikacja natywnego budowania i uruchamiania na Windows i Linuksie pozostaje otwarta.
 - Eksport z metadanymi przeszedł dla 182/201 zdjęć z domyślnym kadrem i dla 187/201 po dobraniu pięciu wyrównanych kadrów Ultra HDR. Pozostałe 14 odmów obejmuje trzy MPF z zależnym podglądem, dwie mapy Apple z regionami XMP, pięć Motion Photo, jeden rekord SEF i trzy nierozpoznane ogony.

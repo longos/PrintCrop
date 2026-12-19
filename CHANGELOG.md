@@ -2,6 +2,11 @@
 
 Daty oznaczają dzień przygotowania wersji. Dla 0.1.1–0.1.6 podano datę pierwszego zapisu tych wersji w Git.
 
+## 0.1.11 — powtarzalne pakowanie macOS, 2026-12-19
+
+- `make app` i testy integracyjne używają przypiętego libjpeg-turbo 3.2.1 niezależnie od wersji z Homebrew.
+- `make app` zapisuje zweryfikowany ZIP i instaluje rozpakowaną aplikację w `bin/PrintCrop.app`. Poprzedni pakiet zachowuje w cache.
+
 ## 0.1.10 — zestawienie chronologiczne i lokalne pakiety, 2026-12-19
 
 - Dodano lokalne zestawienie chronologiczne odbitek z pełnymi miniaturami, datą i godziną z EXIF oraz sortowaniem offline. Zapis jest dostępny z menu Narzędzia i opcjonalnie przy obu eksportach JPEG.

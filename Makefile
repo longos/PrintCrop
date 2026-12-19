@@ -1,14 +1,17 @@
 export GOCACHE ?= $(CURDIR)/.cache/go
-.PHONY: check integration build
+JPEG_TOOLS := $(CURDIR)/.cache/jpeg-toolchain
+
+.PHONY: check integration build jpeg-tools
 check:
 	test -z "$$(gofmt -l cmd internal *.go)"
 	go test ./...
 	go vet ./...
 	go build ./...
-integration:
-	test "$$(pkg-config --modversion libjpeg)" = "3.2.1"
+jpeg-tools:
+	python3 scripts/jpeg-toolchain.py
+integration: jpeg-tools
 	go vet -tags integration ./...
-	go test -tags integration -count=1 ./...
+	PATH="$(JPEG_TOOLS)/bin:$$PATH" PRINTCROP_JPEG="$(JPEG_TOOLS)" go test -tags integration -count=1 ./...
 build:
 	go build -o bin/tools/printcrop ./cmd/printcrop
 
@@ -16,8 +19,6 @@ build:
 frontend:
 	cd frontend && npm run typecheck && npm test && npm run build
 app: frontend
-	go vet -tags 'desktop production' ./...
-	MACOSX_DEPLOYMENT_TARGET=13.0 go test -ldflags="-extldflags=-mmacosx-version-min=13.0" -tags 'desktop production' .
 	sh scripts/package.sh
 
 .PHONY: icon

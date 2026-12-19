@@ -135,8 +135,27 @@ def archive(root, unpacked, filename, goos, extension):
         shutil.unpack_archive(filename, unpacked)
 
 
-def package_local():
+def install_macos_app(verified_app):
+    destination = OUTPUT.parent / verified_app.name
+    previous = None
+    if destination.exists() or destination.is_symlink():
+        previous = Path(tempfile.mkdtemp(prefix="previous-app-", dir=CACHE)) / destination.name
+        destination.rename(previous)
+    try:
+        verified_app.rename(destination)
+    except OSError:
+        if previous is not None:
+            previous.rename(destination)
+        raise
+    print(f"Built {destination}")
+    if previous is not None:
+        print(f"Previous app kept at {previous}")
+
+
+def package_local(install_app=False):
     goos, arch = output("go", "env", "GOOS", "GOARCH").splitlines()
+    if install_app and (goos, arch) != ("darwin", "arm64"):
+        raise SystemExit("make app requires macOS ARM64. Use package.py local on other platforms.")
     label, expected, extension = PLATFORMS[goos]
     if arch != expected:
         raise SystemExit(f"Expected a native {label} runner")
@@ -196,12 +215,16 @@ def package_local():
         archive(stage, unpacked, filename, goos, extension)
         smoke(unpacked, goos, arch)
         shutil.copy2(filename, OUTPUT / file_name)
+        if install_app:
+            install_macos_app(unpacked / "PrintCrop.app")
 
 
 if __name__ == "__main__":
     if sys.argv[1:] in (["local"], ["ci"]):
         package_local()
+    elif sys.argv[1:] == ["app"]:
+        package_local(install_app=True)
     elif len(sys.argv) == 3 and sys.argv[1] == "plist":
         app_plist(Path(sys.argv[2]))
     else:
-        raise SystemExit("Usage: package.py local | plist PATH")
+        raise SystemExit("Usage: package.py local | app | plist PATH")
