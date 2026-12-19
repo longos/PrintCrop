@@ -122,7 +122,7 @@ func TestPreviewBatch(t *testing.T) {
 		t.Fatal("timeout")
 		return Progress{}
 	}
-	if err := b.Start(t.Context(), photos, false, bin, out, engine.Options{}); err != nil {
+	if err := b.Start(t.Context(), photos, false, bin, out, engine.Options{}, false); err != nil {
 		t.Fatal(err)
 	}
 	s := wait()
@@ -134,13 +134,13 @@ func TestPreviewBatch(t *testing.T) {
 			t.Fatal(r)
 		}
 	}
-	if err := b.Start(t.Context(), photos[:1], true, bin, out, engine.Options{}); err != nil {
+	if err := b.Start(t.Context(), photos[:1], true, bin, out, engine.Options{}, false); err != nil {
 		t.Fatal(err)
 	}
-	if wait().Results[0].Error == "" {
-		t.Fatal("missing collision")
+	if s := wait(); s.Skipped != 1 || s.Done != 0 {
+		t.Fatal("already exported copy was queued", s)
 	}
-	if err := b.Start(t.Context(), photos, false, bin, out, engine.Options{}); err != nil {
+	if err := b.Start(t.Context(), photos, false, bin, t.TempDir(), engine.Options{}, false); err != nil {
 		t.Fatal(err)
 	}
 	b.Cancel()

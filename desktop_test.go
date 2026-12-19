@@ -46,7 +46,7 @@ func TestPrivateDesktop(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := d.Export(ids, selected, true); err != nil {
+		if err := d.Export(ids, selected, true, false); err != nil {
 			t.Fatal(err)
 		}
 		for range 500 {

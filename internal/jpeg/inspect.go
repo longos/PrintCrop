@@ -7,6 +7,7 @@ import (
 	"errors"
 	"image"
 	"printcrop/internal/crop"
+	"time"
 )
 
 var invalid = errors.New("invalid or unsupported JPEG")
@@ -33,8 +34,24 @@ func Inspect(data []byte) (Info, error) {
 	return h.Info, nil
 }
 
-// When target is nonzero, patch only the private export buffer.
+type Capture struct {
+	HasEXIF bool
+	TakenAt *time.Time
+}
+
+// InspectCapture reads the camera's local time without assigning a source time zone.
+func InspectCapture(data []byte) (Info, Capture, error) {
+	var capture Capture
+	h, err := parseJPEG(data, image.Point{}, &capture)
+	return h.Info, capture, err
+}
+
 func parse(data []byte, target image.Point) (header, error) {
+	return parseJPEG(data, target, nil)
+}
+
+// When target is nonzero, patch only the private export buffer.
+func parseJPEG(data []byte, target image.Point, capture *Capture) (header, error) {
 	var h header
 	h.Orientation = 1
 	if len(data) < 2 || be.Uint16(data) != 0xffd8 {
@@ -124,11 +141,14 @@ func parse(data []byte, target image.Point) (header, error) {
 					return h, invalid
 				}
 				seenEXIF = true
-				o, err := exif(p[6:], target)
+				o, err := exif(p[6:], target, capture)
 				if err != nil {
 					return h, err
 				}
 				h.Orientation = o
+				if capture != nil {
+					capture.HasEXIF = true
+				}
 			}
 			if target.X != 0 {
 				if code == 0xed {
@@ -175,7 +195,7 @@ func parse(data []byte, target image.Point) (header, error) {
 	return h, invalid
 }
 
-func exif(t []byte, target image.Point) (int, error) {
+func exif(t []byte, target image.Point, capture *Capture) (int, error) {
 	if len(t) < 8 {
 		return 0, invalid
 	}
@@ -189,7 +209,7 @@ func exif(t []byte, target image.Point) (int, error) {
 		return 0, invalid
 	}
 	orientation := 1
-	seen := false
+	seen, seenDate := false, false
 	offset := int(order.Uint32(t[4:]))
 	for level := 0; level < 2; level++ {
 		if offset < 8 || offset+2 > len(t) {
@@ -214,6 +234,18 @@ func exif(t []byte, target image.Point) (int, error) {
 			tag, kind := order.Uint16(entry), order.Uint16(entry[2:])
 			value := entry[8:]
 			switch tag {
+			case 0x9003: // DateTimeOriginal belongs to the Exif IFD.
+				if capture != nil && level == 1 {
+					capture.TakenAt = nil
+					if !seenDate && kind == 2 && order.Uint32(entry[4:]) == 20 {
+						at := int(order.Uint32(value))
+						if at >= 8 && at <= len(t)-20 && (at+20 <= offset || at >= end+4) {
+							capture.TakenAt = captureTime(t[at : at+20])
+						}
+					}
+					seenDate = true
+				}
+				continue
 			case 0x112, 0x8769, 0x100, 0x101, 0xa002, 0xa003:
 				if order.Uint32(entry[4:]) != 1 || (kind != 3 && kind != 4) {
 					return 0, invalid
@@ -270,4 +302,15 @@ func exif(t []byte, target image.Point) (int, error) {
 		offset = next
 	}
 	return orientation, nil
+}
+
+func captureTime(value []byte) *time.Time {
+	const layout = "2006:01:02 15:04:05"
+	if value[19] == 0 {
+		raw := string(value[:19])
+		if t, err := time.Parse(layout, raw); err == nil && t.Year() > 0 && t.Format(layout) == raw {
+			return &t
+		}
+	}
+	return nil
 }

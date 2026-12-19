@@ -1,0 +1,59 @@
+{{define "start"}}<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Zestawienie chronologiczne odbitek</title>
+<style>
+ body { font: 1rem system-ui, sans-serif; color: #172620; background: #f5f8f6; margin: 2rem auto; padding: 0 1rem; max-width: 56rem }
+ table { width: 100%; border-collapse: collapse; background: white }
+ th, td { padding: .65rem .8rem; border-bottom: 1px solid #d5dfda; text-align: left }
+ th { background: #e4ede8 }
+ td { min-width: 5rem }
+ img { display: block; max-width: 100%; height: auto }
+ .name { display: block; max-width: 24rem; overflow-wrap: anywhere; margin-top: .35rem }
+ button { font: inherit; font-weight: bold; color: inherit; background: transparent; padding: .2rem; border: 0; cursor: pointer; text-align: left }
+</style>
+<h1>Zestawienie chronologiczne odbitek</h1>
+<table aria-describedby="summary">
+<thead><tr><th scope="col">Miniatura</th><th scope="col" aria-sort="ascending"><button type="button" data-key="date">Data wykonania <span aria-hidden="true">↑</span></button></th><th scope="col" aria-sort="none"><button type="button" data-key="time">Godzina <span aria-hidden="true">↕</span></button></th></tr></thead>
+<tbody>
+{{end}}
+{{define "row"}}<tr data-date="{{.Date}}" data-time="{{.Time}}">
+<td><img src="{{.Image}}" loading="lazy" decoding="async" alt=""><span class="name">{{.Name}}</span></td>
+{{if .Date}}<td>{{.Date}}</td><td>{{.Time}}</td>{{else}}<td>Brak daty wykonania</td><td>—</td>{{end}}
+</tr>
+{{end}}
+{{define "end"}}</tbody>
+</table>
+<p id="summary">W zestawieniu: {{.Included}}. Pominięto bez EXIF: {{.NoEXIF}}. Błędy odczytu: {{.Unreadable}}.</p>
+<script>
+ const body = document.querySelector('tbody');
+ const rows = Array.from(body.rows, (row, index) => ({row, index}));
+ const buttons = Array.from(document.querySelectorAll('th button'));
+ let key = 'date', direction = 1;
+ const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+ function sortRows() {
+   rows.sort((a, b) => {
+     const x = a.row.dataset, y = b.row.dataset;
+     if (!x.date || !y.date) return compare(!x.date, !y.date) || a.index - b.index;
+     return direction * (compare(x[key], y[key]) || (key === 'date' ? compare(x.time, y.time) : 0)) || a.index - b.index;
+   });
+   const ordered = document.createDocumentFragment();
+   for (const {row} of rows) ordered.append(row);
+   body.append(ordered);
+   for (const button of buttons) {
+     const active = button.dataset.key === key;
+     button.parentElement.setAttribute('aria-sort', active ? (direction === 1 ? 'ascending' : 'descending') : 'none');
+     button.querySelector('span').textContent = active ? (direction === 1 ? '↑' : '↓') : '↕';
+   }
+ }
+ for (const button of buttons) button.addEventListener('click', () => {
+   direction = button.dataset.key === key ? -direction : 1;
+   key = button.dataset.key;
+   sortRows();
+ });
+ sortRows();
+</script>
+</html>
+{{end}}

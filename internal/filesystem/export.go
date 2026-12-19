@@ -71,27 +71,51 @@ func Publish(ctx context.Context, source, dir string, data []byte) (err error) {
 			return errors.New("choose a separate output directory")
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	name := fmt.Sprintf(".printcrop-%s.tmp", rand.Text())
-	f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, root.Remove(name)) }()
-	_, err = f.Write(data)
-	if err == nil {
-		err = f.Sync()
-	}
-	if err == nil {
+	return publishFile(ctx, root, filepath.Base(source), func(f *os.File) error {
+		if _, err := f.Write(data); err != nil {
+			return err
+		}
 		// Verify the staged file against the already validated JPEG before publication.
 		expected := sha256.Sum256(data)
 		actual := sha256.New()
-		_, err = io.Copy(actual, io.NewSectionReader(f, 0, int64(len(data))+1))
-		if err == nil && !bytes.Equal(expected[:], actual.Sum(nil)) {
-			err = errors.New("staged file verification failed")
+		if _, err := io.Copy(actual, io.NewSectionReader(f, 0, int64(len(data))+1)); err != nil {
+			return err
 		}
+		if !bytes.Equal(expected[:], actual.Sum(nil)) {
+			return errors.New("staged file verification failed")
+		}
+		return nil
+	})
+}
+
+// PublishReport streams a report into a staged file before exposing its final name.
+func PublishReport(ctx context.Context, dir, name string, write func(io.Writer) error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if _, err := root.Lstat(name); err == nil {
+		return os.ErrExist
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return publishFile(ctx, root, name, func(f *os.File) error { return write(f) })
+}
+
+func publishFile(ctx context.Context, root *os.Root, name string, write func(*os.File) error) (err error) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	staged := fmt.Sprintf(".printcrop-%s.tmp", rand.Text())
+	f, err := root.OpenFile(staged, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Remove(staged)) }()
+	err = write(f)
+	if err == nil {
+		err = f.Sync()
 	}
 	if err = errors.Join(err, f.Close()); err != nil {
 		return err
@@ -99,5 +123,5 @@ func Publish(ctx context.Context, source, dir string, data []byte) (err error) {
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	return root.Link(name, filepath.Base(source))
+	return root.Link(staged, name)
 }

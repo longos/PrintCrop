@@ -4,7 +4,7 @@
 
 PrintCrop jest aplikacją desktopową do ręcznego kadrowania serii JPEG do odbitek, przede wszystkim 10 × 15 cm. **Windows, Linux i macOS są obowiązkowe w P0.**
 
-- Ostatni zweryfikowany pakiet to 0.1.6 na macOS ARM64. Weryfikacja pakietów i działania na Windows oraz Linux pozostaje otwarta.
+- Ostatni lokalnie zweryfikowany pakiet to 0.1.10 na macOS ARM64. Weryfikacja pakietów i działania na Windows oraz Linux pozostaje otwarta.
 - W ramach przygotowania dystrybucji dodano macierz GitHub Actions dla Windows x64, Ubuntu 24.04 x64 i macOS ARM64. Lokalnie zweryfikowano rozpakowany ZIP macOS z silnikiem statycznym i start Svelte w systemowym WebView. Kompilacja krzyżowa na macOS dała lokalny ZIP PrintCrop 0.1.9 dla Windows x64 z dołączonym statycznym jpegtran 3.2.1. Sprawdzono PE x64, importy DLL i licencje w rozpakowanym ZIP. Natywne budowanie i uruchomienie pakietów Windows i Linux pozostają otwarte.
 - GitHub Actions sprawdza kod na macOS ARM64. Użytkownicy budują pakiety lokalnie z kodu. Weryfikacja natywnego budowania i uruchamiania na Windows i Linuksie pozostaje otwarta.
 - Eksport z metadanymi przeszedł dla 182/201 zdjęć z domyślnym kadrem i dla 187/201 po dobraniu pięciu wyrównanych kadrów Ultra HDR. Pozostałe 14 odmów obejmuje trzy MPF z zależnym podglądem, dwie mapy Apple z regionami XMP, pięć Motion Photo, jeden rekord SEF i trzy nierozpoznane ogony.
@@ -16,6 +16,7 @@ Szczegóły wykonanych prac, decyzje i wyniki testów są w [historii P0](doc/hi
 
 ### P0 — do ukończenia
 
+- [x] **Zestawienie chronologiczne odbitek.** Wdrożono natywne menu, samodzielny HTML oraz opcję przy obu eksportach JPEG. Sprawdzono okno macOS i sortowanie offline w Chrome. Próba 201 oryginałów dała 188 wierszy i 13 pominięć bez EXIF. Natywne próby menu na Windows i Linuksie pozostają w zadaniu lokalnego budowania. [Specyfikacja i wyniki](doc/zestawienie-chronologiczne.md).
 - [ ] **Eksport z metadanymi do 201/201.** Zacząć od zależnych podglądów MPF i regionów XMP w mapach Apple. Następnie zbadać pozostałe dane po EOI, w tym Motion Photo, SEF i nierozpoznane ogony. Dla każdego wariantu sprawdzić wymiary, przesunięcia, spójność obrazów dodatkowych, metadane, kwantyzację, DCT i hash źródła. Gdy zachowanie wszystkich warstw jest niemożliwe, wymagać świadomego wyboru eksportu samego zdjęcia albo zgłosić jawny błąd. Taki wynik raportować osobno od pełnego eksportu z metadanymi.
 - [ ] **Selektywne usuwanie danych prywatnych.** Usuwać dane identyfikujące z EXIF, XMP, IPTC i rozpoznanych rozszerzeń. Zachować ICC, mapę HDR i parametry jej interpretacji oraz spójność kadru głównego z mapą. Sprawdzić pozostałe warstwy i ich metadane, w tym mapy Apple z AROT oraz zależne podglądy MPF. Odrzucać operację, gdy zachowanie jakości i prywatności nie jest możliwe.
 - [ ] **Lokalne budowanie na Windows, Linux i macOS.** Określić wspierane wersje systemów, architektury i formaty pakietów. Przygotować powtarzalne buildy z silnikiem JPEG i wymaganymi bibliotekami oraz licencjami. Sprawdzić na każdym systemie uruchomienie pakietu, działanie WebView, skróty, ścieżki i bezpieczną publikację plików. Użytkownik korzysta z dołączonego silnika JPEG bez ręcznej instalacji.
@@ -26,6 +27,7 @@ Zakres P0 obejmuje lokalnie budowane pakiety Windows 11 x64, Ubuntu 24.04 x64 i 
 
 ### P1 — ergonomia
 
+- [ ] Kolejny etap zestawienia chronologicznego — miniatura mapy Google z pinezką. Szczegóły ustalić po wdrożeniu lokalnego HTML-a.
 - [ ] Własne proporcje, kolejne formaty odbitek, zapamiętywanie ostatniego formatu, katalogów i ustawień okna.
 - [ ] Trwałe sesje, wznawianie, undo, filtry statusów, drag & drop i siatka trójpodziału.
 - [ ] Wirtualizowana siatka, prefetch i optymalizacja na podstawie pomiarów.

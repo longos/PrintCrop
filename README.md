@@ -26,6 +26,12 @@ Zbuduj pakiet lokalnie według [instrukcji budowania](doc/wydawanie.md), a nast�
 | P / Esc | Przełącz podgląd / wróć |
 | Strzałki | Przesuń o krok siatki JPEG |
 
+## Zestawienie chronologiczne odbitek
+
+Po imporcie wybierz **Narzędzia → Zestawienie chronologiczne**, aby zapisać `zestawienie-chronologiczne.html` w katalogu docelowym. Polecenie działa przed edycją i zatwierdzeniem kadrów. Przed oboma rodzajami eksportu JPEG możesz również zaznaczyć zapis HTML dla zdjęć objętych tą operacją.
+
+Otwórz zestawienie w Chrome. Miniatury całych oryginałów są osadzone w pliku, a nagłówki daty i godziny zmieniają kolejność sortowania. Czas pochodzi z EXIF DateTimeOriginal także podczas eksportu prywatnego. Pliki bez EXIF są zliczane i pomijane, a przy braku poprawnego czasu wiersz pozostaje na końcu. HTML i JPEG mają osobne wyniki w raporcie. [Szczegóły funkcji](doc/zestawienie-chronologiczne.md)
+
 ## Kopie dla fotografa
 
 Po imporcie włącz **Usuń dane prywatne** nad paskiem eksportu. Domyślnie przełącznik jest wyłączony. Działa na podgląd odbitki i oba rodzaje eksportu w bieżącym oknie. Wybierz pusty folder, aby nie pomieszać kopii z wcześniejszymi plikami. Sprawdź tryb i liczbę zapisanych zdjęć w raporcie.

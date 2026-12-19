@@ -1,8 +1,8 @@
 <script lang="ts">
- import {tick} from 'svelte'
+ import {onMount,tick} from 'svelte'
  import Frame from './Frame.svelte'
- import {call,center,eligible,needsAdjustment,message,rotate,shortcut,type Photo,type Mode,type Progress} from './model'
- let strip=false
+ import {call,center,eligible,needsAdjustment,message,onChronology,rotate,shortcut,type Photo,type Mode,type Progress} from './model'
+ let strip=false,offerHTML=false,includeHTML=false
  let photos:Photo[]=[],index=0,mode:Mode='grid',previous:Mode='grid'
  let selected:number[]=[],dir='',error='',busy=false,total=0,stop=false
  let progress:Progress|undefined,confirmAction:(()=>void)|undefined,prompt='',report=false
@@ -15,7 +15,7 @@
  $: failed=progress?.Results.filter(r=>r.Error)??[]
  $: locked=busy||!!confirmAction||report
  $: cards=mode==='grid'?photos:p?[p]:[]
- function ask(text:string,fn:()=>void){prompt=text;confirmAction=fn}
+ function ask(text:string,fn:()=>void,offer=false){prompt=text;offerHTML=offer;includeHTML=false;confirmAction=fn}
  function execute(){const fn=confirmAction;confirmAction=undefined;fn?.()}
  async function task(fn:()=>Promise<void>){
   if(busy)return
@@ -81,23 +81,40 @@
   }))
  }
  async function destination(){dir=await call<string>('Destination')}
+ async function waitForExport(){
+  do{
+   progress=await call<Progress>('Progress')
+   if(progress.Running)await new Promise(r=>setTimeout(r,150))
+  }while(progress.Running)
+  report=true
+ }
  function runExport(picked:boolean){
-  const save=()=>task(async()=>{
-   const blocked=photos.findIndex(q=>needsAdjustment(q,strip)&&(picked?selected.includes(q.ID):q.Status==='approved'))
-   if(blocked>=0){mode='detail';await go(blocked);throw Error('Przed eksportem sprawdź zaznaczony kadr i dopasuj go do bezstratnego obrotu.')}
+  const marked=new Set(selected)
+  const ids=(picked?photos.filter(q=>marked.has(q.ID)):approved).map(q=>q.ID)
+  const title=picked?'Wyeksportować zaznaczone zdjęcia ('+ids.length+'), także bez zatwierdzenia kadru?'
+   :'Wyeksportować gotowe zdjęcia ('+ids.length+')?'
+  ask(title,()=>task(async()=>{
    if(!dir)await destination()
    if(!dir)return
-   const ids=picked?selected:photos.filter(q=>q.Status==='approved').map(q=>q.ID)
-   await call('Export',ids,picked,strip)
-   do{
-    progress=await call<Progress>('Progress')
-    if(progress.Running)await new Promise(r=>setTimeout(r,150))
-   }while(progress.Running)
-   report=true
-  })
-  if(picked)ask('Wyeksportować zaznaczone zdjęcia ('+selected.length+'), także bez zatwierdzenia kadru?',save)
-  else save()
+   try{await call('Export',ids,picked,strip,includeHTML)}
+   catch(e){
+    const blocked=photos.findIndex(q=>ids.includes(q.ID)&&needsAdjustment(q,strip)&&message(e).startsWith(q.Name+' — '))
+    if(blocked>=0){mode='detail';await go(blocked)}
+    throw e
+   }
+   await waitForExport()
+  }),true)
  }
+ onMount(()=>onChronology(()=>{
+  if(locked)return
+  if(!photos.length){error='Wczytaj oryginały JPEG przed zapisaniem zestawienia.';return}
+  void task(async()=>{
+   if(!dir)await destination()
+   if(!dir)return
+   await call('Chronology')
+   await waitForExport()
+  })
+ }))
  const mac=/Mac/.test(navigator.platform)
  function key(e:KeyboardEvent){
   const el=e.target as HTMLElement
@@ -217,15 +234,39 @@
 {#if confirmAction||report||total||progress?.Running}
  <div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="PrintCrop">
  {#if confirmAction}
- <h2>{prompt}</h2><div class="row"><button on:click={()=>confirmAction=undefined}>Anuluj</button><button class="primary" on:click={execute}>Potwierdź</button></div>
+ <h2>{prompt}</h2>
+ {#if offerHTML}
+ <p><label><input type="checkbox" bind:checked={includeHTML}/> Zapisz też zestawienie chronologiczne (HTML)</label></p>
+ <p class="muted">HTML zawiera miniatury całych oryginałów oraz daty i godziny wykonania.</p>
+ {/if}
+ <div class="row"><button on:click={()=>confirmAction=undefined}>Anuluj</button><button class="primary" on:click={execute}>Potwierdź</button></div>
  {:else if total}
  <h2>Wczytywanie zdjęć · {photos.length} / {total}</h2><progress max={total} value={photos.length}></progress><button on:click={()=>stop=true}>Zatrzymaj import</button>
  {:else if progress?.Running}
- <h2>Eksport · {progress.Done} / {progress.Total}</h2><progress max={progress.Total} value={progress.Done}></progress><button on:click={()=>call('Cancel')}>Anuluj eksport</button>
+ {#if progress.WritingHTML}
+ <h2>Zapisywanie zestawienia chronologicznego</h2><progress aria-label="Zapisywanie HTML"></progress>
+ {:else}
+ <h2>Eksport · {progress.Done} / {progress.Total}</h2><progress max={progress.Total||1} value={progress.Done}></progress>
+ {/if}
+ <button on:click={()=>call('Cancel')}>Anuluj operację</button>
  {:else if progress}
- <h2>{progress.Cancelled?'Eksport anulowany':'Eksport zakończony'}</h2>
+ <h2>{progress.Cancelled?'Operacja anulowana':'Raport zapisu'}</h2>
+ {#if progress.HTML}
+ <h3>Zestawienie chronologiczne (HTML)</h3>
+ {#if progress.HTML.Error}
+ <p class="warning">{message(progress.HTML.Error)}</p>
+ {:else}
+ <p>Zapisano {progress.HTML.Name}. Zdjęcia w zestawieniu: {progress.HTML.Included}. Pominięto bez EXIF: {progress.HTML.NoEXIF}. Błędy odczytu: {progress.HTML.Unreadable}.</p>
+ {/if}
+ {/if}
+ {#if progress.JPEG}
+ <h3>Eksport zdjęć (JPEG)</h3>
+ {#if progress.Total}
  <p>{progress.Stripped?'Tryb prywatny.':'Eksport z metadanymi.'} Zapisano {progress.Done-failed.length} z {progress.Total} zdjęć. Błędy: {failed.length}.</p>
+ {:else}<p>Brak nowych zdjęć do zapisania.</p>{/if}
+ {#if progress.Skipped}<p>Pominięto już zapisane zdjęcia: {progress.Skipped}.</p>{/if}
  {#each failed as r}<p class="warning">{r.Name} — {message(r.Error)}</p>{/each}
+ {/if}
  <button class="primary wide" on:click={()=>report=false}>Zamknij</button>
  {/if}
  </div></div>

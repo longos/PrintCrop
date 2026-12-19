@@ -30,3 +30,5 @@ python3 scripts/package.py local
 ```
 
 Skrypt przygotowuje statyczny `jpegtran` z przypiętych źródeł libjpeg-turbo po sprawdzeniu SHA-256. Pakiet otrzymuje numer z `VERSION` i trafia do `bin/release` po lokalnych kontrolach oraz próbie uruchomienia z rozpakowanego archiwum. Próba obejmuje kadrowanie syntetycznego JPEG-a i działanie mostu Wails w WebView. [Licencje komponentów](licencje.md)
+
+Przy podbiciu `VERSION` dodaj na górze changelogu wpis `## X.Y.Z — tytuł, RRRR-MM-DD` z datą przygotowania wersji. Starsze wpisy zachowaj w kolejności od najnowszego.

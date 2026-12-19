@@ -41,7 +41,7 @@ func TestInspect(t *testing.T) {
 		}
 		for i := 0; i <= 9; i++ {
 			order.PutUint16(p[18:], uint16(i))
-			got, err := exif(p, image.Pt(39, 26))
+			got, err := exif(p, image.Pt(39, 26), nil)
 			if i == 0 || i == 9 {
 				if err == nil {
 					t.Fatal(i)
@@ -89,11 +89,11 @@ func TestRepeatedOrientation(t *testing.T) {
 		be.PutUint32(p[i+4:], 1)
 		be.PutUint16(p[i+8:], 6)
 	}
-	if o, err := exif(p, image.Point{}); err != nil || o != 6 {
+	if o, err := exif(p, image.Point{}, nil); err != nil || o != 6 {
 		t.Fatal(o, err)
 	}
 	be.PutUint16(p[30:], 3)
-	if _, err := exif(p, image.Point{}); err == nil {
+	if _, err := exif(p, image.Point{}, nil); err == nil {
 		t.Fatal("conflicting orientation")
 	}
 }
@@ -113,14 +113,14 @@ func TestUnspecifiedPhoneOrientation(t *testing.T) {
 		order.PutUint16(p[12:], 4)
 		order.PutUint32(p[14:], 1)
 		original := bytes.Clone(p)
-		if o, err := exif(p, image.Point{}); err != nil || o != 1 || !bytes.Equal(original, p) {
+		if o, err := exif(p, image.Point{}, nil); err != nil || o != 1 || !bytes.Equal(original, p) {
 			t.Fatal(o, err)
 		}
-		if o, err := exif(p, image.Pt(12, 8)); err != nil || o != 1 || order.Uint16(p[12:]) != 3 || order.Uint16(p[18:]) != 1 {
+		if o, err := exif(p, image.Pt(12, 8), nil); err != nil || o != 1 || order.Uint16(p[12:]) != 3 || order.Uint16(p[18:]) != 1 {
 			t.Fatal(o, err)
 		}
 		order.PutUint32(original[18:], 9)
-		if _, err := exif(original, image.Point{}); err == nil {
+		if _, err := exif(original, image.Point{}, nil); err == nil {
 			t.Fatal("unexpected LONG orientation accepted")
 		}
 	}

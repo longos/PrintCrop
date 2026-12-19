@@ -57,6 +57,7 @@ func (d *Desktop) Open(folder bool) (int, error) {
 	if d.batch.Progress().Running {
 		return 0, errors.New("Trwa eksport")
 	}
+	d.batch.ResetSession()
 	d.paths = files
 	d.photos = make(map[int]app.Photo)
 	return len(files), nil
@@ -130,7 +131,7 @@ func (d *Desktop) Preview(ctx context.Context, id int, mode string, strip bool) 
 	return d.preview.Render(ctx, p, mode, d.engine, jpeg.Options{StripMetadata: strip})
 }
 
-func (d *Desktop) Export(ids []int, selected, strip bool) error {
+func (d *Desktop) Export(ids []int, selected, strip, html bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	queue := make([]app.Photo, 0, len(ids))
@@ -141,8 +142,14 @@ func (d *Desktop) Export(ids []int, selected, strip bool) error {
 		}
 		queue = append(queue, p)
 	}
-	return d.batch.Start(context.Background(), queue, selected, d.engine, d.dir, jpeg.Options{StripMetadata: strip})
+	return d.batch.Start(context.Background(), queue, selected, d.engine, d.dir, jpeg.Options{StripMetadata: strip}, html)
 }
+func (d *Desktop) Chronology() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.batch.StartChronology(context.Background(), d.paths, d.dir)
+}
+
 func (d *Desktop) Progress() app.Progress { return d.batch.Progress() }
 func (d *Desktop) Cancel()                { d.batch.Cancel() }
 
@@ -176,7 +183,16 @@ func main() {
 		Assets: application.AssetOptions{Handler: application.BundledAssetFileServer(assets), DisableLogging: true},
 		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
-	a.Window.NewWithOptions(application.WebviewWindowOptions{Title: "PrintCrop", Width: 1240, Height: 820, MinWidth: 960, MinHeight: 650, URL: url})
+	menu := a.Menu.New()
+	if runtime.GOOS == "darwin" {
+		menu.AddRole(application.AppMenu)
+		menu.AddRole(application.EditMenu)
+	}
+	menu.AddSubmenu("Narzędzia").Add("Zestawienie chronologiczne").OnClick(func(*application.Context) {
+		a.Event.Emit("printcrop:chronology")
+	})
+	a.Menu.Set(menu)
+	a.Window.NewWithOptions(application.WebviewWindowOptions{UseApplicationMenu: true, Title: "PrintCrop", Width: 1240, Height: 820, MinWidth: 960, MinHeight: 650, URL: url})
 	if desktop.smokeReady != nil {
 		go func() {
 			<-desktop.smokeReady

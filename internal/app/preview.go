@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"image"
 	stdjpeg "image/jpeg"
+	"printcrop/internal/crop"
 	"printcrop/internal/jpeg"
 )
 
@@ -51,6 +52,33 @@ func (v *Preview) Render(ctx context.Context, p Photo, mode, binary string, opts
 			f.Orientation = 1
 		}
 	}
+	url, err := thumbnail(ctx, data, f, edge, 90)
+	if err != nil {
+		return "", err
+	}
+	if mode == "grid" {
+		if v.bytes+len(url) > 32<<20 || len(v.cache) >= 128 {
+			clear(v.cache)
+			v.bytes = 0
+		}
+		v.cache[p.hash] = url
+		v.bytes += len(url)
+	}
+	return url, nil
+}
+
+var decodeSlot = make(chan struct{}, 1)
+
+func thumbnail(ctx context.Context, data []byte, f crop.Frame, edge, quality int) (string, error) {
+	select {
+	case decodeSlot <- struct{}{}:
+		defer func() { <-decodeSlot }()
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	src, err := stdjpeg.Decode(bytes.NewReader(data))
 	if err != nil {
 		return "", err
@@ -69,17 +97,9 @@ func (v *Preview) Render(ctx context.Context, p Photo, mode, binary string, opts
 		}
 	}
 	var buf bytes.Buffer
-	if err := stdjpeg.Encode(&buf, dst, &stdjpeg.Options{Quality: 90}); err != nil {
+	if err := stdjpeg.Encode(&buf, dst, &stdjpeg.Options{Quality: quality}); err != nil {
 		return "", err
 	}
 	url := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
-	if mode == "grid" {
-		if v.bytes+len(url) > 32<<20 || len(v.cache) >= 128 {
-			clear(v.cache)
-			v.bytes = 0
-		}
-		v.cache[p.hash] = url
-		v.bytes += len(url)
-	}
-	return url, nil
+	return url, ctx.Err()
 }

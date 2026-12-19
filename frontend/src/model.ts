@@ -3,12 +3,22 @@ export type Photo={
  W:number; H:number; X:number; Y:number; CW:number; CH:number
  NeedsFit:boolean; FitScale:number; FitW:number; FitH:number; Scale:number; StepX:number; StepY:number; Deviation:number
 }
-export type Progress={Stripped:boolean; Running:boolean; Cancelled:boolean; Total:number; Done:number; Results:{ID:number;Name:string;Error:string}[]}
-export type Mode='grid'|'detail'|'proof'
-export function call<T>(method:string,...args:unknown[]):Promise<T>{
- const w=window as unknown as {wails:{Call:{ByName:(name:string,...args:unknown[])=>Promise<T>}}}
- return w.wails.Call.ByName('main.Desktop.'+method,...args)
+export type ChronologyResult={Name:string; Error:string; Included:number; NoEXIF:number; Unreadable:number}
+export type Progress={
+ Stripped:boolean; Running:boolean; Cancelled:boolean; Total:number; Done:number; Skipped:number
+ JPEG:boolean; WritingHTML:boolean; HTML:ChronologyResult|null; Results:{ID:number;Name:string;Error:string}[]
 }
+export type Mode='grid'|'detail'|'proof'
+function runtime(){
+ return (window as unknown as {wails:{
+  Call:{ByName:(name:string,...args:unknown[])=>Promise<unknown>}
+  Events:{On:(name:string,fn:()=>void)=>()=>void}
+ }}).wails
+}
+export function call<T>(method:string,...args:unknown[]):Promise<T>{
+ return runtime().Call.ByName('main.Desktop.'+method,...args) as Promise<T>
+}
+export function onChronology(fn:()=>void){return runtime().Events.On('printcrop:chronology',fn)}
 export const center=(p:Photo,dx=0,dy=0)=>[(p.X+p.CW/2)/p.W+dx,(p.Y+p.CH/2)/p.H+dy]
 export function drag(p:Photo,dx:number,dy:number,resize:boolean){
  const [x,y]=center(p)
